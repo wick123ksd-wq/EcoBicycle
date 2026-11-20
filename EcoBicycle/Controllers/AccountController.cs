@@ -44,7 +44,7 @@ namespace EcoBicycle.Controllers
             await _authService.SignInAsync(HttpContext, account, model.RememberMe);
             if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
                 return Redirect(model.ReturnUrl);
-            return RedirectToAction("Index", "Dashboard");
+            return RedirectToAction("Index", account.VaiTro == "CUSTOMER" ? "Station" : "Home");
         }
 
         [HttpGet]
@@ -69,7 +69,7 @@ namespace EcoBicycle.Controllers
                 IdTaiKhoan = System.Guid.NewGuid().ToString(),
                 HoTen = model.FullName,
                 Email = model.Email,
-                SoDienThoai = "", // placeholder, can be set later
+                SoDienThoai = model.SoDienThoai,
                 // MatKhauMaHoa will be set inside AuthService
                 // VaiTro, TrangThai set by AuthService
                 NgayTao = System.DateTime.UtcNow
@@ -87,7 +87,14 @@ namespace EcoBicycle.Controllers
             if (createdAccount != null)
                 await _authService.SignInAsync(HttpContext, createdAccount, false);
 
-            return RedirectToAction("Index", "Dashboard");
+            return RedirectToAction("Index", "Station");
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult AccessDenied()
+        {
+            return View();
         }
 
         [HttpPost]
