@@ -1,0 +1,55 @@
+@model IList<EcoBicycle.ViewModels.StationItemDto>
+@{
+    ViewData["Title"] = "Stations";
+    var query = ViewData["Query"] as string ?? string.Empty;
+}
+<h2 class="mt-4 mb-3">Station List</h2>
+
+<form class="row g-3 mb-4" method="get" asp-controller="Station" asp-action="Index">
+    <div class="col-auto">
+        <input type="text" name="query" class="form-control" placeholder="Search by name or address" value="@query" />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Search</button>
+    </div>
+</form>
+
+@if (!Model.Any())
+{
+    if (!string.IsNullOrWhiteSpace(query))
+    {
+        <p>No stations match your search.</p>
+    }
+    else
+    {
+        <p>No active stations available.</p>
+    }
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead class="table-dark">
+                <tr>
+                    <th>Name</th>
+                    <th>Address</th>
+                    <th>Available Bikes</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var station in Model)
+                {
+                    <tr>
+                        <td>@station.TenTram</td>
+                        <td>@station.DiaChi</td>
+                        <td>@station.AvailableBikeCount</td>
+                        <td>
+                            <a class="btn btn-sm btn-outline-primary" asp-controller="Station" asp-action="Details" asp-route-id="@station.IdTram">Details</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

@@ -1,0 +1,45 @@
+@model EcoBicycle.ViewModels.StationDetailsViewModel
+@{
+    ViewData["Title"] = "Station Details";
+}
+<h2 class="mt-4 mb-3">Station Details</h2>
+
+<div class="mb-3">
+    <h4>@Model.TenTram</h4>
+    <p><strong>Address:</strong> @Model.DiaChi</p>
+    <p><strong>Capacity:</strong> @Model.SucChua</p>
+    <p><strong>Status:</strong> @Model.TrangThai</p>
+    <p><strong>Available Bikes:</strong> @Model.AvailableBikeCount</p>
+</div>
+
+@if (!Model.Bicycles.Any())
+{
+    <p>No bicycles are available at this station.</p>
+}
+else
+{
+    <table class="table table-striped table-responsive">
+        <thead class="table-dark">
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var bike in Model.Bicycles)
+            {
+                var badgeClass = bike.TrangThai == "AVAILABLE" ? "badge bg-success" : "badge bg-secondary";
+                <tr>
+                    <td>@bike.IdXe</td>
+                    <td>@bike.TenXe</td>
+                    <td>@bike.LoaiXe</td>
+                    <td><span class="@badgeClass">@bike.TrangThai</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<a asp-controller="Station" asp-action="Index" class="btn btn-link">Back to list</a>

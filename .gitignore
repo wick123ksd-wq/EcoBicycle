@@ -1,0 +1,41 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userprefs
+
+# .NET build outputs
+**/bin/
+**/obj/
+
+# Test results
+**/TestResults/
+*.trx
+
+# Local database files
+*.db
+*.sqlite
+*.sqlite3
+*.mdf
+*.ldf
+*.bak
+*.db-shm
+*.db-wal
+
+# IDE
+.idea/
+.vscode/
+
+# Publish outputs
+**/publish/
+*.publishsettings
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+
+# Local secrets
+secrets.json
+appsettings.Local.json
+appsettings.*.Local.json
