@@ -8,14 +8,14 @@ namespace EcoBicycle.Models
     public class GiaoDichVi
     {
         [Key]
-        [Column("id_giao_dich")]
+        [Column("id_giao_dich", TypeName = "varchar(36)")]
         public string IdGiaoDich { get; set; } = null!;
 
                 [Required]
-        [Column("id_vi")]
+        [Column("id_vi", TypeName = "varchar(36)")]
         public string IdVi { get; set; } = null!;
 
-        [Column("id_phieu_thue")]
+        [Column("id_phieu_thue", TypeName = "varchar(36)")]
         public string? IdPhieuThue { get; set; } // nullable
 
         [Required]
@@ -23,15 +23,15 @@ namespace EcoBicycle.Models
         public decimal SoTien { get; set; }
 
         [Required]
-        [Column("loai_giao_dich")]
+        [Column("loai_giao_dich", TypeName = "varchar(30)")]
         public string LoaiGiaoDich { get; set; } = null!;
 
         [Required]
-        [Column("trang_thai")]
+        [Column("trang_thai", TypeName = "varchar(20)")]
         public string TrangThai { get; set; } = null!;
 
         [Required]
-        [Column("thoi_gian_tao")]
+        [Column("thoi_gian_tao", TypeName = "datetime")]
         public DateTime ThoiGianTao { get; set; }
 
         // Navigation properties

@@ -8,36 +8,36 @@ namespace EcoBicycle.Models
     public class YeuCauHoTro
     {
         [Key]
-        [Column("id_yeu_cau")]
+        [Column("id_yeu_cau", TypeName = "varchar(36)")]
         public string IdYeuCau { get; set; } = null!;
 
         [Required]
-        [Column("id_khach_hang")]
+        [Column("id_khach_hang", TypeName = "varchar(36)")]
         public string IdKhachHang { get; set; } = null!;
 
-        [Column("id_nhan_vien")]
-        public string? IdNhanVien { get; set; } // nullable
+        [Column("id_nhan_vien_xu_ly", TypeName = "varchar(36)")]
+        public string? IdNhanVienXuLy { get; set; }
 
-        [Column("id_phieu_thue")]
+        [Column("id_phieu_thue", TypeName = "varchar(36)")]
         public string? IdPhieuThue { get; set; } // nullable
 
         [Required]
-        [Column("chu_de")]
+        [Column("chu_de", TypeName = "nvarchar(200)")]
         public string ChuDe { get; set; } = null!;
 
         [Required]
-        [Column("noi_dung")]
+        [Column("noi_dung", TypeName = "nvarchar(1000)")]
         public string NoiDung { get; set; } = null!;
 
         [Required]
-        [Column("trang_thai")]
+        [Column("trang_thai", TypeName = "varchar(20)")]
         public string TrangThai { get; set; } = null!;
 
         [Required]
-        [Column("thoi_gian_tao")]
+        [Column("thoi_gian_tao", TypeName = "datetime")]
         public DateTime ThoiGianTao { get; set; }
 
-        [Column("thoi_gian_giai_quyet")]
+        [Column("thoi_gian_giai_quyet", TypeName = "datetime")]
         public DateTime? ThoiGianGiaiQuyet { get; set; } // nullable
 
         // Navigation properties

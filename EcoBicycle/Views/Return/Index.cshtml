@@ -1,0 +1,38 @@
+@model EcoBicycle.ViewModels.ReturnIndexViewModel
+@{
+    ViewData["Title"] = "Return a Bicycle";
+}
+
+<h2 class="mt-4 mb-3">Your Active Bicycle Rentals</h2>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-warning" role="alert">@Model.ErrorMessage</div>
+}
+
+@if (!Model.ActiveRentals.Any())
+{
+    <p>You have no active bicycle rentals to return.</p>
+}
+else
+{
+    <p>The final fee is calculated when you return the bicycle. Any positive fraction of an hour is billed as a full hour.</p>
+    @foreach (var rental in Model.ActiveRentals)
+    {
+        <section class="card mb-3">
+            <div class="card-body">
+                <h3 class="h5">@rental.BikeName</h3>
+                <p><strong>Rental ID:</strong> @rental.RentalId</p>
+                <p><strong>Started (UTC):</strong> @rental.StartTimeUtc.ToString("yyyy-MM-dd HH:mm:ss 'UTC'")</p>
+                <p><strong>Saved hourly price:</strong> @rental.SavedHourlyPrice.ToString("N0") VND</p>
+                <form asp-controller="Return" asp-action="Return" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="RentalId" value="@rental.RentalId" />
+                    <button type="submit" class="btn btn-primary">Return Bicycle</button>
+                </form>
+            </div>
+        </section>
+    }
+}
+
+<a asp-controller="Station" asp-action="Index" class="btn btn-link">Back to Stations</a>

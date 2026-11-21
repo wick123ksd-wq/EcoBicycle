@@ -8,25 +8,18 @@ namespace EcoBicycle.Models
     public class ChinhSachGiaThue
     {
         [Key]
-        [Column("id_chinh_sach")]
+        [Column("id_chinh_sach", TypeName = "varchar(36)")]
         public string IdChinhSach { get; set; } = null!;
-        [Column("don_gia_ap_dung", TypeName = "decimal(15,0)")]
-        public decimal DonGiaApDung { get; set; }
 
         [Column("don_gia_gio", TypeName = "decimal(15,0)")]
         public decimal DonGiaGio { get; set; }
 
         [Required]
-        [Column("trang_thai")]
-        public string TrangThai { get; set; } = null!;
+        [Column("ngay_bat_dau", TypeName = "datetime")]
+        public DateTime NgayBatDau { get; set; }
 
-        [Required]
-        [Column("id_tram")]
-        public string IdTram { get; set; } = null!;
-
-        [Required]
-        [Column("ten_chinh_sach")]
-        public string TenChinhSach { get; set; } = null!;
+        [Column("ngay_ket_thuc", TypeName = "datetime")]
+        public DateTime? NgayKetThuc { get; set; }
 
         // Navigation
         public ICollection<PhieuThue> PhieuThues { get; set; } = new List<PhieuThue>();

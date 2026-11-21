@@ -8,11 +8,11 @@ namespace EcoBicycle.Models
     public class ViDienTu
     {
         [Key]
-        [Column("id_vi")]
+        [Column("id_vi", TypeName = "varchar(36)")]
         public string IdVi { get; set; } = null!;
 
         [Required]
-        [Column("id_tai_khoan")]
+        [Column("id_tai_khoan", TypeName = "varchar(36)")]
         public string IdTaiKhoan { get; set; } = null!;
 
         [Required]
@@ -20,7 +20,7 @@ namespace EcoBicycle.Models
         public decimal SoDuKhaDung { get; set; }
 
         [Required]
-        [Column("ngay_cap_nhat")]
+        [Column("ngay_cap_nhat", TypeName = "datetime")]
         public DateTime NgayCapNhat { get; set; }
 
         // Navigation properties

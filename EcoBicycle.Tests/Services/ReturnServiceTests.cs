@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using EcoBicycle.Data;
 using EcoBicycle.Models;
 using EcoBicycle.Services;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 using EcoBicycle.Tests.Utilities;
@@ -23,9 +24,9 @@ namespace EcoBicycle.Tests.Services
             if (!ctx.TramXes.Any())
                 ctx.TramXes.Add(new TramXe { IdTram = "station1", TenTram = "Main Station", DiaChi = "123 St", TrangThai = "ACTIVE" });
             if (!ctx.ChinhSachGiaThues.Any())
-                ctx.ChinhSachGiaThues.Add(new ChinhSachGiaThue { IdChinhSach = "policy1", DonGiaApDung = 50000m, DonGiaGio = 50000m, IdTram = "station1", TenChinhSach = "Standard", TrangThai = "ACTIVE" });
+                ctx.ChinhSachGiaThues.Add(new ChinhSachGiaThue { IdChinhSach = "policy1", DonGiaGio = 50000m, NgayBatDau = DateTime.UtcNow.AddDays(-30) });
             if (!ctx.XeDaps.Any())
-                ctx.XeDaps.Add(new XeDap { IdXe = "bike1", IdTram = "station1", MaQr = "QR-TEST-RETURN-001", TrangThai = "RENTED", TenXe = "Bike 1", LoaiXe = "Road", SoGhe = 1, GiamGia = 0m });
+                ctx.XeDaps.Add(new XeDap { IdXe = "bike1", IdTram = "station1", MaQr = "QR-TEST-RETURN-001", TrangThai = "RENTED", TenXe = "Bike 1" });
 
             ctx.SaveChanges();
             return ctx;
@@ -77,17 +78,110 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            var result = await service.ReturnBikeAsync(rental.IdPhieuThue);
+            var result = await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
 
             Assert.NotNull(result);
             Assert.Equal("COMPLETED", result.TrangThai);
             Assert.Equal(100000m, result.ChiPhiThucTe);
             var bike = await ctx.XeDaps.FirstAsync();
             Assert.Equal("AVAILABLE", bike.TrangThai);
+            Assert.Equal("station1", bike.IdTram);
             var wallet = await ctx.ViDienTus.FirstAsync();
             Assert.Equal(100000m, wallet.SoDuKhaDung);
             // No debt should be created
             Assert.Empty(ctx.KhoanNos);
+        }
+
+        [Fact]
+        public async Task Return_RejectsRentalOwnedByAnotherCustomer()
+        {
+            using var ctx = GetContext();
+            var rental = CreateActiveRental(ctx, "owner1", 100000m, DateTime.UtcNow.AddMinutes(-30));
+            var service = new ReturnService(ctx, new FixedClock(DateTime.UtcNow));
+
+            await Assert.ThrowsAsync<ArgumentException>(() => service.ReturnBikeAsync(rental.IdPhieuThue, "different-customer"));
+
+            Assert.Equal("ACTIVE", (await ctx.PhieuThues.SingleAsync()).TrangThai);
+            Assert.Equal(100000m, (await ctx.ViDienTus.SingleAsync()).SoDuKhaDung);
+            Assert.Empty(ctx.GiaoDichVis);
+        }
+
+        [Fact]
+        public async Task Return_UsesSavedHourlyPriceWhenNoPolicyIsCurrentlyEffective()
+        {
+            using var ctx = GetContext();
+            var now = DateTime.UtcNow;
+            var rental = CreateActiveRental(ctx, "no-effective-policy", 100000m, now.AddMinutes(-30));
+            var policy = await ctx.ChinhSachGiaThues.SingleAsync();
+            policy.NgayBatDau = now.AddDays(1);
+            await ctx.SaveChangesAsync();
+            var service = new ReturnService(ctx, new FixedClock(now));
+
+            var result = await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
+
+            Assert.Equal(50000m, result.ChiPhiThucTe);
+            Assert.Equal(50000m, result.DonGiaApDung);
+        }
+
+        [Fact]
+        public async Task ConcurrentReturns_OnlyOneRequestCanChargeTheRental()
+        {
+            var connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = $"ReturnConcurrency_{Guid.NewGuid():N}",
+                Mode = SqliteOpenMode.Memory,
+                Cache = SqliteCacheMode.Shared
+            }.ToString();
+            using var anchor = new SqliteConnection(connectionString);
+            await anchor.OpenAsync();
+            var options = new DbContextOptionsBuilder<EcoBicycleContext>().UseSqlite(connectionString).Options;
+            var now = DateTime.UtcNow;
+            const string accountId = "concurrent-customer";
+            const string rentalId = "concurrent-rental";
+
+            using (var seed = new EcoBicycleContext(options))
+            {
+                await seed.Database.EnsureCreatedAsync();
+                seed.TramXes.Add(new TramXe { IdTram = "station1", TenTram = "Station", DiaChi = "Address", SucChua = 5, TrangThai = "ACTIVE" });
+                seed.ChinhSachGiaThues.Add(new ChinhSachGiaThue { IdChinhSach = "policy1", DonGiaGio = 50000m, NgayBatDau = now.AddDays(-1) });
+                seed.XeDaps.Add(new XeDap { IdXe = "bike1", IdTram = "station1", MaQr = "QR-RETURN-CONCURRENT", TenXe = "Bike", TrangThai = "RENTED" });
+                seed.TaiKhoans.Add(new TaiKhoan
+                {
+                    IdTaiKhoan = accountId, HoTen = "Customer", Email = "concurrent@example.com", MatKhauMaHoa = "hash",
+                    VaiTro = "CUSTOMER", TrangThai = "ACTIVE", NgayTao = now
+                });
+                seed.ViDienTus.Add(new ViDienTu { IdVi = "wallet1", IdTaiKhoan = accountId, SoDuKhaDung = 200000m, NgayCapNhat = now });
+                seed.PhieuThues.Add(new PhieuThue
+                {
+                    IdPhieuThue = rentalId, IdTaiKhoan = accountId, IdXe = "bike1", IdChinhSach = "policy1",
+                    IdTramNhan = "station1", ThoiGianBatDau = now.AddHours(-2), DonGiaApDung = 50000m, TrangThai = "ACTIVE"
+                });
+                await seed.SaveChangesAsync();
+            }
+
+            async Task<Exception?> AttemptReturnAsync()
+            {
+                try
+                {
+                    using var context = new EcoBicycleContext(options);
+                    var service = new ReturnService(context, new FixedClock(now));
+                    await service.ReturnBikeAsync(rentalId, accountId);
+                    return null;
+                }
+                catch (Exception exception)
+                {
+                    return exception;
+                }
+            }
+
+            var outcomes = await Task.WhenAll(AttemptReturnAsync(), AttemptReturnAsync());
+
+            Assert.Single(outcomes, outcome => outcome == null);
+            Assert.Single(outcomes, outcome => outcome != null);
+            using var verification = new EcoBicycleContext(options);
+            Assert.Equal("COMPLETED", (await verification.PhieuThues.SingleAsync()).TrangThai);
+            Assert.Equal(100000m, (await verification.ViDienTus.SingleAsync()).SoDuKhaDung);
+            Assert.Single(await verification.GiaoDichVis.Where(t => t.LoaiGiaoDich == "RETURN").ToListAsync());
         }
 
         [Fact]
@@ -100,7 +194,7 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            var result = await service.ReturnBikeAsync(rental.IdPhieuThue);
+            var result = await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
 
             Assert.NotNull(result);
             Assert.Equal("COMPLETED", result.TrangThai);
@@ -109,6 +203,7 @@ namespace EcoBicycle.Tests.Services
             Assert.Equal(0m, wallet.SoDuKhaDung);
             var debt = await ctx.KhoanNos.FirstAsync();
             Assert.Equal(70000m, debt.SoTienConLai);
+            Assert.Equal("acc2", debt.IdTaiKhoan);
             Assert.Equal(rental.IdPhieuThue, debt.IdPhieuThue);
         }
 
@@ -119,9 +214,9 @@ namespace EcoBicycle.Tests.Services
             var rental = CreateActiveRental(ctx, "acc3", 200000m, DateTime.UtcNow.AddHours(-1));
             var fixedClock = new FixedClock(DateTime.UtcNow);
             var service = new ReturnService(ctx, fixedClock);
-            await service.ReturnBikeAsync(rental.IdPhieuThue);
-            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ReturnBikeAsync(rental.IdPhieuThue));
-            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ReturnBikeAsync(rental.IdPhieuThue));
+            await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
+            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan));
+            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan));
         }
 
         // New billing tests
@@ -134,7 +229,7 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            var result = await service.ReturnBikeAsync(rental.IdPhieuThue);
+            var result = await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
             Assert.NotNull(result);
             Assert.Equal(50000m, result.ChiPhiThucTe);
         }
@@ -148,7 +243,7 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            var result = await service.ReturnBikeAsync(rental.IdPhieuThue);
+            var result = await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
             Assert.NotNull(result);
             Assert.Equal(100000m, result.ChiPhiThucTe); // 2 hours * 50000
         }
@@ -162,7 +257,7 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            var result = await service.ReturnBikeAsync(rental.IdPhieuThue);
+            var result = await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
             Assert.NotNull(result);
             Assert.Equal(100000m, result.ChiPhiThucTe);
         }
@@ -176,7 +271,7 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            var result = await service.ReturnBikeAsync(rental.IdPhieuThue);
+            var result = await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
             Assert.NotNull(result);
             Assert.Equal(100000m, result.ChiPhiThucTe);
         }
@@ -190,7 +285,7 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            var result = await service.ReturnBikeAsync(rental.IdPhieuThue);
+            var result = await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
             Assert.NotNull(result);
             Assert.Equal(150000m, result.ChiPhiThucTe); // 3 * 50000
         }
@@ -205,7 +300,7 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            var result = await service.ReturnBikeAsync(rental.IdPhieuThue);
+            var result = await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
             Assert.NotNull(result);
             Assert.Equal(100000m, result.ChiPhiThucTe);
         }
@@ -219,7 +314,7 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ReturnBikeAsync(rental.IdPhieuThue));
+            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan));
         }
 
         [Fact]
@@ -231,7 +326,7 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ReturnBikeAsync(rental.IdPhieuThue));
+            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan));
         }
 
         [Fact]
@@ -276,7 +371,7 @@ namespace EcoBicycle.Tests.Services
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ReturnBikeAsync(rental.IdPhieuThue));
+            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan));
         }
 
         [Fact]
@@ -289,13 +384,12 @@ namespace EcoBicycle.Tests.Services
             // Change current policy price
             var policy = await ctx.ChinhSachGiaThues.FirstAsync();
             policy.DonGiaGio = 90000m;
-            policy.DonGiaApDung = 90000m;
             await ctx.SaveChangesAsync();
 
             var fixedClock = new FixedClock(now);
             var service = new ReturnService(ctx, fixedClock);
 
-            var result = await service.ReturnBikeAsync(rental.IdPhieuThue);
+            var result = await service.ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
             Assert.NotNull(result);
             // Should still use rental.DonGiaApDung = 50000m * 1 hour = 50000m
             Assert.Equal(50000m, result.ChiPhiThucTe);

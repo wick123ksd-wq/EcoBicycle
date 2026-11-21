@@ -1,0 +1,22 @@
+@model EcoBicycle.ViewModels.RentalCreateViewModel
+@{
+    ViewData["Title"] = "Confirm Rental";
+}
+
+<h2 class="mt-4 mb-3">Confirm Bicycle Rental</h2>
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<p><strong>Bicycle:</strong> @Model.BikeName</p>
+<p><strong>Bicycle ID:</strong> @Model.BikeId</p>
+<p><strong>Station ID:</strong> @Model.StationId</p>
+
+<form asp-controller="Rental" asp-action="Rent" method="post">
+    @Html.AntiForgeryToken()
+    <input asp-for="BikeId" type="hidden" />
+    <button type="submit" class="btn btn-primary">Confirm Rental</button>
+    <a asp-controller="Station" asp-action="Details" asp-route-id="@Model.StationId" class="btn btn-secondary">Cancel</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

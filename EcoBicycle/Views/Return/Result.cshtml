@@ -1,0 +1,32 @@
+@model EcoBicycle.ViewModels.ReturnResultViewModel
+@{
+    ViewData["Title"] = "Bicycle Returned";
+}
+
+<h2 class="mt-4 mb-3">Bicycle Returned</h2>
+<div class="alert alert-success" role="status">The rental is complete and the bicycle is available again.</div>
+
+<dl class="row">
+    <dt class="col-sm-4">Rental ID</dt>
+    <dd class="col-sm-8">@Model.RentalId</dd>
+    <dt class="col-sm-4">Bicycle</dt>
+    <dd class="col-sm-8">@Model.BikeName</dd>
+    <dt class="col-sm-4">Rental duration</dt>
+    <dd class="col-sm-8">@Model.Duration.ToString("c")</dd>
+    <dt class="col-sm-4">Billable hours</dt>
+    <dd class="col-sm-8">@Model.BillableHours</dd>
+    <dt class="col-sm-4">Saved hourly price</dt>
+    <dd class="col-sm-8">@Model.SavedHourlyPrice.ToString("N0") VND</dd>
+    <dt class="col-sm-4">Final rental fee</dt>
+    <dd class="col-sm-8">@Model.FinalFee.ToString("N0") VND</dd>
+    <dt class="col-sm-4">Wallet balance after return</dt>
+    <dd class="col-sm-8">@Model.WalletBalanceAfter.ToString("N0") VND</dd>
+    <dt class="col-sm-4">Debt created</dt>
+    <dd class="col-sm-8">@Model.DebtCreated.ToString("N0") VND</dd>
+    <dt class="col-sm-4">Rental status</dt>
+    <dd class="col-sm-8">@Model.RentalStatus</dd>
+    <dt class="col-sm-4">Bicycle status</dt>
+    <dd class="col-sm-8">@Model.BikeStatus</dd>
+</dl>
+
+<a asp-controller="Station" asp-action="Index" class="btn btn-outline-primary">Back to Stations</a>

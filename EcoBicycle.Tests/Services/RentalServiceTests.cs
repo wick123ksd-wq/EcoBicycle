@@ -21,11 +21,16 @@ namespace EcoBicycle.Tests.Services
             }
             if (!ctx.ChinhSachGiaThues.Any())
             {
-                ctx.ChinhSachGiaThues.Add(new ChinhSachGiaThue { IdChinhSach = "policy1", DonGiaApDung = 50000m, IdTram = "station1", TenChinhSach = "Standard", TrangThai = "ACTIVE" });
+                ctx.ChinhSachGiaThues.Add(new ChinhSachGiaThue
+                {
+                    IdChinhSach = "policy1",
+                    DonGiaGio = 50000m,
+                    NgayBatDau = DateTime.UtcNow.AddDays(-30)
+                });
             }
             if (!ctx.XeDaps.Any())
             {
-                ctx.XeDaps.Add(new XeDap { IdXe = "bike1", IdTram = "station1", MaQr = "QR-TEST-RENTAL-001", TrangThai = "AVAILABLE", TenXe = "Bike 1", LoaiXe = "Mountain", SoGhe = 1, GiamGia = 0m });
+                ctx.XeDaps.Add(new XeDap { IdXe = "bike1", IdTram = "station1", MaQr = "QR-TEST-RENTAL-001", TrangThai = "AVAILABLE", TenXe = "Bike 1" });
             }
             ctx.SaveChanges();
 
@@ -60,6 +65,7 @@ namespace EcoBicycle.Tests.Services
 
             Assert.NotNull(rental);
             Assert.Equal("ACTIVE", rental.TrangThai);
+            Assert.Equal(50000m, rental.DonGiaApDung);
             var rentedBike = await ctx.XeDaps.FirstAsync();
             Assert.Equal("RENTED", rentedBike.TrangThai);
         }
@@ -121,6 +127,7 @@ namespace EcoBicycle.Tests.Services
             // Add an unpaid debt linked to the dummy rental
             ctx.KhoanNos.Add(new KhoanNo {
                 IdKhoanNo = "debt1",
+                IdTaiKhoan = taiKhoan.IdTaiKhoan,
                 IdPhieuThue = "debtPhieu",
                 SoTienBanDau = 50000m,
                 SoTienConLai = 30000m,
@@ -193,6 +200,7 @@ namespace EcoBicycle.Tests.Services
             ctx.KhoanNos.Add(new KhoanNo
             {
                 IdKhoanNo = "customerADebt",
+                IdTaiKhoan = customerA.IdTaiKhoan,
                 IdPhieuThue = "customerADebtRental",
                 SoTienBanDau = 50000m,
                 SoTienConLai = 30000m,
@@ -292,6 +300,76 @@ namespace EcoBicycle.Tests.Services
 
             var service = new RentalService(ctx);
             await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.RentBikeAsync(taiKhoan.IdTaiKhoan, "bike1"));
+        }
+
+        [Fact]
+        public async Task NoEffectivePricingPolicy_ShouldThrow()
+        {
+            using var ctx = GetContext();
+            var account = new TaiKhoan
+            {
+                IdTaiKhoan = "nopolicy",
+                HoTen = "No Policy",
+                Email = "nopolicy@example.com",
+                MatKhauMaHoa = "pwd",
+                SoDienThoai = "0123",
+                VaiTro = "CUSTOMER",
+                TrangThai = "ACTIVE",
+                NgayTao = DateTime.UtcNow
+            };
+            ctx.TaiKhoans.Add(account);
+            ctx.ViDienTus.Add(new ViDienTu
+            {
+                IdVi = "walletNoPolicy",
+                IdTaiKhoan = account.IdTaiKhoan,
+                SoDuKhaDung = 50000m,
+                NgayCapNhat = DateTime.UtcNow
+            });
+            var policy = await ctx.ChinhSachGiaThues.FirstAsync();
+            policy.NgayKetThuc = DateTime.UtcNow.AddDays(-1);
+            await ctx.SaveChangesAsync();
+
+            var service = new RentalService(ctx);
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.RentBikeAsync(account.IdTaiKhoan, "bike1"));
+            Assert.Contains("No pricing policy", exception.Message);
+        }
+
+        [Fact]
+        public async Task OverlappingEffectivePricingPolicies_ShouldThrow()
+        {
+            using var ctx = GetContext();
+            ctx.ChinhSachGiaThues.Add(new ChinhSachGiaThue
+            {
+                IdChinhSach = "policy2",
+                DonGiaGio = 60000m,
+                NgayBatDau = DateTime.UtcNow.AddDays(-1)
+            });
+            var account = new TaiKhoan
+            {
+                IdTaiKhoan = "overlap",
+                HoTen = "Overlap",
+                Email = "overlap@example.com",
+                MatKhauMaHoa = "pwd",
+                SoDienThoai = "0123",
+                VaiTro = "CUSTOMER",
+                TrangThai = "ACTIVE",
+                NgayTao = DateTime.UtcNow
+            };
+            ctx.TaiKhoans.Add(account);
+            ctx.ViDienTus.Add(new ViDienTu
+            {
+                IdVi = "walletOverlap",
+                IdTaiKhoan = account.IdTaiKhoan,
+                SoDuKhaDung = 50000m,
+                NgayCapNhat = DateTime.UtcNow
+            });
+            await ctx.SaveChangesAsync();
+
+            var service = new RentalService(ctx);
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.RentBikeAsync(account.IdTaiKhoan, "bike1"));
+            Assert.Contains("Multiple pricing policies", exception.Message);
         }
     }
 }

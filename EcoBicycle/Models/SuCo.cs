@@ -7,35 +7,38 @@ namespace EcoBicycle.Models
     public class SuCo
     {
         [Key]
-        [Column("id_su_co")]
+        [Column("id_su_co", TypeName = "varchar(36)")]
         public string IdSuCo { get; set; } = null!;
 
         [Required]
-        [Column("id_khach_hang")]
-        public string IdKhachHang { get; set; } = null!;
+        [Column("id_xe", TypeName = "varchar(36)")]
+        public string IdXe { get; set; } = null!;
 
-        // Required foreign key per ERD
-        [Required]
-        [Column("id_nhan_vien")]
-        public string IdNhanVien { get; set; } = null!;
+        [Column("id_phieu_thue", TypeName = "varchar(36)")]
+        public string? IdPhieuThue { get; set; }
 
         [Required]
-        [Column("mo_ta")]
+        [Column("id_nhan_vien_ghi_nhan", TypeName = "varchar(36)")]
+        public string IdNhanVienGhiNhan { get; set; } = null!;
+
+        [Required]
+        [Column("loai_su_co", TypeName = "varchar(50)")]
+        public string LoaiSuCo { get; set; } = null!;
+
+        [Required]
+        [Column("mo_ta", TypeName = "nvarchar(1000)")]
         public string MoTa { get; set; } = null!;
 
         [Required]
-        [Column("thoi_gian_bao_cao")]
-        public DateTime ThoiGianBaoCao { get; set; }
-
-        [Column("thoi_gian_xu_ly")]
-        public DateTime? ThoiGianXuLy { get; set; }
-
-        [Required]
-        [Column("trang_thai")]
+        [Column("trang_thai", TypeName = "varchar(20)")]
         public string TrangThai { get; set; } = null!;
 
-        // Navigation properties
-        public TaiKhoan KhachHang { get; set; } = null!;
-        public TaiKhoan NhanVien { get; set; } = null!;
+        [Required]
+        [Column("thoi_gian_tao", TypeName = "datetime")]
+        public DateTime ThoiGianTao { get; set; }
+
+        public XeDap XeDap { get; set; } = null!;
+        public PhieuThue? PhieuThue { get; set; }
+        public TaiKhoan NhanVienGhiNhan { get; set; } = null!;
     }
 }

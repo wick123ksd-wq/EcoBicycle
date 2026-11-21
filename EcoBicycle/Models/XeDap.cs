@@ -8,35 +8,23 @@ namespace EcoBicycle.Models
     public class XeDap
     {
         [Key]
-        [Column("id_xe")]
+        [Column("id_xe", TypeName = "varchar(36)")]
         public string IdXe { get; set; } = null!;
 
         [Required]
-        [Column("id_tram")]
+        [Column("id_tram", TypeName = "varchar(36)")]
         public string IdTram { get; set; } = null!;
 
         [Required]
-        [Column("ma_qr")]
+        [Column("ma_qr", TypeName = "varchar(255)")]
         public string MaQr { get; set; } = null!;
 
         [Required]
-        [Column("ten_xe")]
+        [Column("ten_xe", TypeName = "nvarchar(100)")]
         public string TenXe { get; set; } = null!;
 
         [Required]
-        [Column("loai_xe")]
-        public string LoaiXe { get; set; } = null!;
-
-        [Required]
-        [Column("so_ghe")]
-        public int SoGhe { get; set; }
-
-        [Required]
-        [Column("giam_gia", TypeName = "decimal(15,0)")]
-        public decimal GiamGia { get; set; }
-
-        [Required]
-        [Column("trang_thai")]
+        [Column("trang_thai", TypeName = "varchar(20)")]
         public string TrangThai { get; set; } = null!;
 
         // Alias properties for compatibility with tests
@@ -49,5 +37,6 @@ namespace EcoBicycle.Models
         // Navigation
         public TramXe TramXe { get; set; } = null!;
         public ICollection<PhieuThue> PhieuThues { get; set; } = new List<PhieuThue>();
+        public ICollection<SuCo> SuCos { get; set; } = new List<SuCo>();
     }
 }

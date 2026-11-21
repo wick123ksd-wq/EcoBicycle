@@ -1,0 +1,33 @@
+@model EcoBicycle.ViewModels.TopUpViewModel
+@{
+    ViewData["Title"] = "Development Test Wallet Credit";
+}
+
+<h2 class="mt-4 mb-3">Development Test Wallet Credit</h2>
+<div class="alert alert-warning" role="alert">
+    <strong>SIMULATED TEST CREDIT — NO PAYMENT WAS COLLECTED.</strong>
+    This development-only action changes test wallet data and does not represent a verified payment.
+</div>
+
+@if (Model.WasSimulated)
+{
+    <div class="alert alert-success" role="status">Simulated credit applied: @Model.Amount.ToString("N0") VND.</div>
+}
+
+<p><strong>Current wallet balance:</strong> @Model.WalletBalance.ToString("N0") VND</p>
+
+<form asp-controller="TopUp" asp-action="Index" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="mb-3">
+        <label asp-for="Amount" class="form-label">Simulated amount (VND)</label>
+        <input asp-for="Amount" class="form-control" type="number" min="1" step="1" />
+        <span asp-validation-for="Amount" class="text-danger"></span>
+    </div>
+    <button type="submit" class="btn btn-warning">Apply Simulated Credit</button>
+    <a asp-controller="Station" asp-action="Index" class="btn btn-secondary">Back to Stations</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

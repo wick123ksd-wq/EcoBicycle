@@ -60,7 +60,6 @@ namespace EcoBicycle.Services
                     {
                         IdXe = b.IdXe,
                         TenXe = b.TenXe,
-                        LoaiXe = b.LoaiXe,
                         TrangThai = b.TrangThai
                     }).ToList()
                 })

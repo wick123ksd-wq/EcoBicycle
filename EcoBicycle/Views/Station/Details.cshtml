@@ -23,8 +23,8 @@ else
             <tr>
                 <th>ID</th>
                 <th>Name</th>
-                <th>Type</th>
                 <th>Status</th>
+                <th>Action</th>
             </tr>
         </thead>
         <tbody>
@@ -34,8 +34,13 @@ else
                 <tr>
                     <td>@bike.IdXe</td>
                     <td>@bike.TenXe</td>
-                    <td>@bike.LoaiXe</td>
                     <td><span class="@badgeClass">@bike.TrangThai</span></td>
+                    <td>
+                        @if (string.Equals(bike.TrangThai, "AVAILABLE", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <a class="btn btn-sm btn-primary" asp-controller="Rental" asp-action="Create" asp-route-id="@bike.IdXe">Rent</a>
+                        }
+                    </td>
                 </tr>
             }
         </tbody>

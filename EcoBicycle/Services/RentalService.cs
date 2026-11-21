@@ -58,10 +58,20 @@ namespace EcoBicycle.Services
             if (activeRental)
                 throw new InvalidOperationException("Customer already has an active rental.");
 
-                // Fetch pricing policy to associate with rental
-                var policy = await _context.ChinhSachGiaThues.FirstOrDefaultAsync();
-                if (policy == null)
-                    throw new InvalidOperationException("Pricing policy not configured.");
+                // Select the pricing policy effective when this rental starts.
+                var rentalStartTime = DateTime.UtcNow;
+                var validPolicies = await _context.ChinhSachGiaThues
+                    .Where(p => p.NgayBatDau <= rentalStartTime &&
+                                (p.NgayKetThuc == null || p.NgayKetThuc >= rentalStartTime))
+                    .Take(2)
+                    .ToListAsync();
+
+                if (validPolicies.Count == 0)
+                    throw new InvalidOperationException("No pricing policy is effective at the rental start time.");
+                if (validPolicies.Count > 1)
+                    throw new InvalidOperationException("Multiple pricing policies are effective at the rental start time.");
+
+                var policy = validPolicies[0];
 
                 // Create rental record
                 var phieuThue = new PhieuThue
@@ -70,9 +80,9 @@ namespace EcoBicycle.Services
                     IdTaiKhoan = taiKhoanId,
                     IdXe = xeDapId,
                     IdChinhSach = policy.IdChinhSach,
-                    DonGiaApDung = policy.DonGiaApDung,
+                    DonGiaApDung = policy.DonGiaGio,
                     IdTramNhan = xe.IdTram, // current station stored in XeDap
-                    ThoiGianBatDau = DateTime.UtcNow,
+                    ThoiGianBatDau = rentalStartTime,
                     TrangThai = "ACTIVE",
                 };
 

@@ -1,3 +1,5 @@
+@using System
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostingEnvironment
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -31,6 +33,15 @@
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-controller="Station" asp-action="Index">Stations</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Return" asp-action="Index">Return Bicycle</a>
+                            </li>
+                            @if (HostingEnvironment.IsDevelopment() && string.Equals(Environment.GetEnvironmentVariable("DevelopmentTestTopUp__Enabled"), "true", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-controller="TopUp" asp-action="Index">Development Test Wallet</a>
+                                </li>
+                            }
                         }
                     </ul>
                     <ul class="navbar-nav">

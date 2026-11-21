@@ -26,6 +26,19 @@ namespace EcoBicycle.Services
 
         public async Task<ViDienTu> TopUpAsync(string taiKhoanId, decimal amount)
         {
+            return await ProcessTopUpAsync(taiKhoanId, amount, simulated: false);
+        }
+
+        internal async Task<ViDienTu> SimulateTopUpAsync(string taiKhoanId, decimal amount)
+        {
+            if (amount <= 0 || decimal.Truncate(amount) != amount)
+                throw new ArgumentException("Test credit must be a positive whole-VND amount.");
+
+            return await ProcessTopUpAsync(taiKhoanId, amount, simulated: true);
+        }
+
+        private async Task<ViDienTu> ProcessTopUpAsync(string taiKhoanId, decimal amount, bool simulated)
+        {
             if (amount <= 0)
                 throw new ArgumentException("Top‑up amount must be positive.");
 
@@ -84,7 +97,7 @@ namespace EcoBicycle.Services
                     SoTien = -repaymentAmount,
                     ThoiGianTao = DateTime.UtcNow,
                     LoaiGiaoDich = "DEBT_PAYMENT",
-                    TrangThai = "COMPLETED"
+                    TrangThai = simulated ? "SIMULATED" : "COMPLETED"
                 };
                 await _context.GiaoDichVis.AddAsync(debtTx);
 
@@ -112,8 +125,8 @@ namespace EcoBicycle.Services
                 IdPhieuThue = null,
                 SoTien = amount, // record full incoming amount
                 ThoiGianTao = DateTime.UtcNow,
-                LoaiGiaoDich = "TOPUP",
-                TrangThai = "COMPLETED"
+                LoaiGiaoDich = simulated ? "TEST_CREDIT" : "TOPUP",
+                TrangThai = simulated ? "SIMULATED" : "COMPLETED"
             };
             await _context.GiaoDichVis.AddAsync(giaoDich);
 

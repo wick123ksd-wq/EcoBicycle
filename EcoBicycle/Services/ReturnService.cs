@@ -10,7 +10,7 @@ namespace EcoBicycle.Services
 {
     public interface IReturnService
     {
-        Task<PhieuThue> ReturnBikeAsync(string rentalId);
+        Task<PhieuThue> ReturnBikeAsync(string rentalId, string authenticatedCustomerId);
     }
 
     public class ReturnService : IReturnService
@@ -25,14 +25,18 @@ namespace EcoBicycle.Services
             _clock = clock;
         }
 
-        public async Task<PhieuThue> ReturnBikeAsync(string rentalId)
+        public async Task<PhieuThue> ReturnBikeAsync(string rentalId, string authenticatedCustomerId)
         {
-            // Load active rental
+            // Keep the compare-and-set and all financial updates in one transaction.
+            await using var tx = await _context.Database.BeginTransactionAsync();
+
+            // Restrict lookup to the authenticated customer's own rental.
             var rental = await _context.PhieuThus
                 .Include(p => p.XeDap)
                 .Include(p => p.TaiKhoan)
                     .ThenInclude(t => t.ViDienTu)
-                .FirstOrDefaultAsync(p => p.IdPhieuThue == rentalId);
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.IdPhieuThue == rentalId && p.IdTaiKhoan == authenticatedCustomerId);
 
             if (rental == null)
                 throw new ArgumentException("Rental record not found.");
@@ -40,17 +44,12 @@ namespace EcoBicycle.Services
             if (!rental.TrangThai.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Rental has already been processed.");
 
-            // Determine applicable pricing policy (take first policy for simplicity)
-            var policy = await _context.ChinhSachGiaThues.FirstOrDefaultAsync();
-            if (policy == null)
-                throw new InvalidOperationException("Pricing policy not configured.");
-
             // Determine start and return times
             var startTime = rental.ThoiGianBatDau;
             var returnTime = _clock.UtcNow;
 
-if (startTime == default(DateTime))
-    throw new InvalidOperationException("Rental start time is missing.");
+            if (startTime == default(DateTime))
+                throw new InvalidOperationException("Rental start time is missing.");
             // Calculate elapsed hours, rounding up any fractional part
             var elapsed = returnTime - startTime;
             int totalHours;
@@ -64,17 +63,37 @@ if (startTime == default(DateTime))
 
             // Process wallet & debt
             var wallet = rental.TaiKhoan.ViDienTu ?? throw new InvalidOperationException("Wallet not found.");
+            var balanceBeforeReturn = wallet.SoDuKhaDung;
+            decimal balanceAfterReturn;
             decimal remainingDebt = 0m;
 
-            if (wallet.SoDuKhaDung >= cost)
+            if (balanceBeforeReturn >= cost)
             {
-                wallet.SoDuKhaDung -= cost;
+                balanceAfterReturn = balanceBeforeReturn - cost;
             }
             else
             {
-                remainingDebt = cost - wallet.SoDuKhaDung;
-                wallet.SoDuKhaDung = 0;
+                remainingDebt = cost - balanceBeforeReturn;
+                balanceAfterReturn = 0m;
             }
+
+            // Atomically claim this active rental before adding any financial records.
+            // A concurrent request can update only one row; a loser rolls back before charging.
+            var claimed = await _context.PhieuThues
+                .Where(p => p.IdPhieuThue == rentalId &&
+                            p.IdTaiKhoan == authenticatedCustomerId &&
+                            p.TrangThai == rental.TrangThai)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(p => p.TrangThai, "COMPLETED")
+                    .SetProperty(p => p.ThoiGianKetThuc, returnTime)
+                    .SetProperty(p => p.ChiPhiThucTe, cost));
+
+            if (claimed != 1)
+                throw new InvalidOperationException("Rental has already been processed.");
+
+            rental.TrangThai = "COMPLETED";
+            rental.ThoiGianKetThuc = returnTime;
+            rental.ChiPhiThucTe = cost;
 
             // Record debt if needed
             if (remainingDebt > 0)
@@ -82,11 +101,12 @@ if (startTime == default(DateTime))
                 var debt = new KhoanNo
                 {
                     IdKhoanNo = Guid.NewGuid().ToString(),
+                    IdTaiKhoan = rental.IdTaiKhoan,
                     IdPhieuThue = rental.IdPhieuThue,
                     SoTienBanDau = remainingDebt,
                     SoTienConLai = remainingDebt,
                     TrangThai = "UNPAID",
-                    NgayTao = _clock.UtcNow
+                    NgayTao = returnTime
                 };
                 await _context.KhoanNos.AddAsync(debt);
             }
@@ -98,27 +118,45 @@ if (startTime == default(DateTime))
                 IdVi = wallet.IdVi,
                 IdPhieuThue = rental.IdPhieuThue,
                 SoTien = -cost, // negative indicates charge
-                ThoiGianTao = _clock.UtcNow,
+                ThoiGianTao = returnTime,
                 LoaiGiaoDich = "RETURN",
                 TrangThai = "COMPLETED"
             };
             await _context.GiaoDichVis.AddAsync(giaoDich);
 
-            // Update rental record
-            rental.ThoiGianKetThuc = returnTime;
-            rental.ChiPhiThucTe = cost;
-            rental.TrangThai = "COMPLETED";
-
-            // Update bicycle status
+            // Update bicycle status without attaching the detached navigation graph.
             var bike = rental.XeDap ?? await _context.XeDaps.FirstOrDefaultAsync(x => x.IdXe == rental.IdXe);
-            if (bike != null)
-                bike.TrangThai = "AVAILABLE";
+            if (bike == null)
+                throw new InvalidOperationException("Bicycle not found for this rental.");
+            var updatedBikes = await _context.XeDaps
+                .Where(x => x.IdXe == rental.IdXe)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.TrangThai, "AVAILABLE"));
+            if (updatedBikes != 1)
+                throw new InvalidOperationException("Bicycle could not be marked available.");
+            bike.TrangThai = "AVAILABLE";
+            var trackedBike = _context.XeDaps.Local.FirstOrDefault(x => x.IdXe == rental.IdXe);
+            if (trackedBike != null)
+                trackedBike.TrangThai = "AVAILABLE";
 
-            // Save all changes in a transaction
-            await using var tx = await _context.Database.BeginTransactionAsync();
-            _context.PhieuThus.Update(rental);
-            if (bike != null) _context.XeDaps.Update(bike);
-            _context.ViDienTus.Update(wallet);
+            // Apply the wallet change only if no concurrent operation changed the balance.
+            var updatedWallets = await _context.ViDienTus
+                .Where(v => v.IdVi == wallet.IdVi && v.SoDuKhaDung == balanceBeforeReturn)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(v => v.SoDuKhaDung, balanceAfterReturn)
+                    .SetProperty(v => v.NgayCapNhat, returnTime));
+            if (updatedWallets != 1)
+                throw new InvalidOperationException("Wallet balance changed while processing this return.");
+            wallet.SoDuKhaDung = balanceAfterReturn;
+            wallet.NgayCapNhat = returnTime;
+            var trackedWallet = _context.ViDienTus.Local.FirstOrDefault(v => v.IdVi == wallet.IdVi);
+            if (trackedWallet != null)
+            {
+                trackedWallet.SoDuKhaDung = balanceAfterReturn;
+                trackedWallet.NgayCapNhat = returnTime;
+            }
+
+            // Save the wallet, bicycle, debt, and transaction in the same transaction
+            // as the conditional rental state transition.
             await _context.SaveChangesAsync();
             await tx.CommitAsync();
 
