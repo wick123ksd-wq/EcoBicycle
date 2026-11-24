@@ -1,0 +1,76 @@
+﻿@model EcoBicycle.ViewModels.AdminDashboardViewModel
+
+@{
+    ViewData["Title"] = "Admin Dashboard";
+}
+
+<h1 class="mt-4 mb-2">Admin Dashboard</h1>
+<p class="text-muted">System Overview - Eco Bicycle</p>
+
+<div class="mb-3">
+    <a asp-controller="Admin"
+       asp-action="Bicycles"
+       class="btn btn-primary">
+        Quản lý xe đạp
+    </a>
+</div>
+
+<div class="row g-3 mt-3">
+
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Total Customers</h6>
+                <h2>@Model.TotalCustomers</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Total Stations</h6>
+                <h2>@Model.TotalStations</h2>
+                <small>Active: @Model.ActiveStations</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Total Bicycles</h6>
+                <h2>@Model.TotalBicycles</h2>
+                <small>Available: @Model.AvailableBicycles</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Rented Bicycles</h6>
+                <h2>@Model.RentedBicycles</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Active Rentals</h6>
+                <h2>@Model.ActiveRentals</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Effective Pricing Policies</h6>
+                <h2>@Model.EffectivePricingPolicies</h2>
+            </div>
+        </div>
+    </div>
+
+</div>

@@ -1,0 +1,75 @@
+﻿@model IEnumerable<EcoBicycle.Models.XeDap>
+
+@{
+    ViewData["Title"] = "Quản lý xe đạp";
+}
+
+<h1 class="mt-4 mb-2">Quản lý xe đạp</h1>
+<p class="text-muted">Danh sách xe đạp trong hệ thống</p>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
+<a asp-controller="Admin"
+   asp-action="CreateBicycle"
+   class="btn btn-primary mb-3">
+    + Thêm xe đạp
+</a>
+
+<a asp-controller="Admin"
+   asp-action="Index"
+   class="btn btn-secondary mb-3">
+    Back to Dashboard
+</a>
+
+<div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>Bicycle ID</th>
+                <th>Bike Name</th>
+                <th>QR Code</th>
+                <th>Station</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+
+        <tbody>
+        @if (Model.Any())
+        {
+            foreach (var bike in Model)
+            {
+                var badgeClass = bike.TrangThai == "AVAILABLE"
+                    ? "bg-success"
+                    : bike.TrangThai == "RENTED"
+                        ? "bg-warning text-dark"
+                        : "bg-secondary";
+
+                <tr>
+                    <td>@bike.IdXe</td>
+                    <td>@bike.TenXe</td>
+                    <td>@bike.MaQr</td>
+                    <td>@(bike.TramXe?.TenTram ?? "N/A")</td>
+                    <td>
+                        <span class="badge @badgeClass">
+                            @bike.TrangThai
+                        </span>
+                    </td>
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+                <td colspan="5" class="text-center">
+                    No bicycles found.
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

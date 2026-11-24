@@ -1,0 +1,85 @@
+﻿@model EcoBicycle.ViewModels.AdminCreateBicycleViewModel
+
+@{
+    ViewData["Title"] = "Thêm xe đạp";
+}
+
+<h1 class="mt-4 mb-2">Thêm xe đạp</h1>
+<p class="text-muted">Add a new bicycle to the system</p>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+
+        <div asp-validation-summary="ModelOnly"
+             class="text-danger mb-3">
+        </div>
+
+        @if (!Model.Stations.Any(s => !s.Disabled))
+        {
+            <div class="alert alert-warning">
+                No active station has available capacity.
+            </div>
+        }
+
+        <form asp-controller="Admin"
+              asp-action="CreateBicycle"
+              method="post">
+
+            @Html.AntiForgeryToken()
+
+            <div class="mb-3">
+                <label asp-for="TenXe" class="form-label">
+                    Bike Name
+                </label>
+
+                <input asp-for="TenXe"
+                       class="form-control"
+                       placeholder="Enter bicycle name" />
+
+                <span asp-validation-for="TenXe"
+                      class="text-danger">
+                </span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="IdTram" class="form-label">
+                    Select Station
+                </label>
+
+                <select asp-for="IdTram"
+                        asp-items="Model.Stations"
+                        class="form-select">
+
+                    <option value="">-- Select station --</option>
+
+                </select>
+
+                <span asp-validation-for="IdTram"
+                      class="text-danger">
+                </span>
+            </div>
+
+            <div class="alert alert-info">
+                Bike ID and QR Code will be generated automatically.
+                Initial bicycle status will be AVAILABLE.
+            </div>
+
+            <button type="submit"
+                    class="btn btn-primary"
+                    disabled="@(!Model.Stations.Any(s => !s.Disabled))">
+                Save Bicycle
+            </button>
+
+            <a asp-controller="Admin"
+               asp-action="Bicycles"
+               class="btn btn-secondary">
+                Cancel
+            </a>
+
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

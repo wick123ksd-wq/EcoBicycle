@@ -44,7 +44,15 @@ namespace EcoBicycle.Controllers
             await _authService.SignInAsync(HttpContext, account, model.RememberMe);
             if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
                 return Redirect(model.ReturnUrl);
-            return RedirectToAction("Index", account.VaiTro == "CUSTOMER" ? "Station" : "Home");
+
+            var defaultController = account.VaiTro switch
+            {
+                "CUSTOMER" => "Station",
+                "ADMIN" => "Admin",
+                _ => "Home"
+            };
+
+            return RedirectToAction("Index", defaultController);
         }
 
         [HttpGet]
