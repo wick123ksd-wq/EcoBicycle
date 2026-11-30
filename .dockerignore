@@ -1,48 +1,24 @@
-# Git
 .git
-.gitignore
-
-# Visual Studio
-.vs/
-.vscode/
+.vs
+.vscode
+**/bin
+**/obj
+**/out
+TestResults
+**/TestResults
 *.user
 *.suo
-
-# Build outputs
-**/bin/
-**/obj/
-**/out/
-
-# Test results
-TestResults/
-**/TestResults/
-
-# Secrets and local configuration
-**/appsettings.Development.json
-**/appsettings.*.local.json
 .env
 .env.*
 !.env.example
-
-# Local databases and backups
 *.mdf
 *.ldf
 *.db
 *.sqlite
 *.sqlite3
 *.bak
-
-# Logs
-logs/
-**/logs/
+logs
+**/logs
 *.log
-
-# Publish artifacts
-publish/
-**/publish/
-C:\EcoBicycle-Production/
-
-# Temporary files
-*.tmp
-*.temp
-*.swp
+publish
+**/publish
