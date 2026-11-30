@@ -1,0 +1,51 @@
+@model EcoBicycle.ViewModels.ApproveBankTransferViewModel
+@{
+    ViewData["Title"] = "Xác minh chuyển khoản";
+    ViewData["ContentLanguage"] = "vi";
+}
+
+<div class="admin-page admin-topup-approval-page">
+<header class="admin-page-heading">
+    <div>
+        <p class="admin-eyebrow">Eco Bicycle · Đối soát ngân hàng</p>
+        <h1>Xác minh giao dịch chuyển khoản</h1>
+        <p class="text-muted mb-0">Đối chiếu thông tin yêu cầu với giao dịch thực nhận trong BIDV.</p>
+    </div>
+</header>
+<div class="alert alert-warning admin-verification-warning" role="alert">
+    Duyệt yêu cầu sẽ cộng tiền vào ví khách hàng. Chỉ tiếp tục sau khi xác minh tiền thực nhận trong BIDV. Hình ảnh biên lai không đủ để xác nhận thanh toán.
+</div>
+<div asp-validation-summary="All" class="text-danger"></div>
+<section class="card admin-details-card mb-4">
+    <h2 class="card-header h5 mb-0">Thông tin cần đối chiếu</h2>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-4">Khách hàng</dt><dd class="col-sm-8">@Model.CustomerName</dd>
+            <dt class="col-sm-4">Số tiền</dt><dd class="col-sm-8 fw-bold">@Model.Amount.ToString("N0") VND</dd>
+            <dt class="col-sm-4">Mã chuyển khoản</dt><dd class="col-sm-8"><code>@Model.TransferReference</code></dd>
+            <dt class="col-sm-4">Mã ngân hàng do khách cung cấp</dt><dd class="col-sm-8">@(Model.CustomerBankTransactionReference ?? "Chưa cung cấp")</dd>
+            <dt class="col-sm-4">Minh chứng</dt><dd class="col-sm-8">@if (Model.EvidenceUrl is not null) { <a href="@Model.EvidenceUrl" target="_blank" rel="noopener">Mở tệp minh chứng</a> } else { <span>Chưa cung cấp</span> }</dd>
+        </dl>
+    </div>
+</section>
+
+<form asp-action="Approve" asp-route-id="@Model.RequestId" method="post" data-lock-submit class="card admin-form-card">
+    @Html.AntiForgeryToken()
+    <div class="card-body">
+    <input asp-for="EvidenceSnapshot" type="hidden" />
+    <div class="mb-3">
+        <label asp-for="BankTransactionReference" class="form-label">Mã giao dịch BIDV đã đối chiếu</label>
+        <input asp-for="BankTransactionReference" class="form-control" maxlength="100" required />
+        <span asp-validation-for="BankTransactionReference" class="text-danger"></span>
+        <div class="form-text">Nhập mã giao dịch thực tế trên BIDV. Không nhập trạng thái như “Thành công”.</div>
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="ConfirmedFundsReceived" class="form-check-input" />
+        <label asp-for="ConfirmedFundsReceived" class="form-check-label">Tôi đã kiểm tra BIDV và xác nhận đã nhận đúng số tiền yêu cầu.</label>
+        <span asp-validation-for="ConfirmedFundsReceived" class="text-danger d-block"></span>
+    </div>
+    <button type="submit" class="btn btn-success touch-target">Xác nhận đã nhận tiền và cộng vào ví</button>
+    <a asp-action="Index" class="btn btn-secondary touch-target">Hủy</a>
+</div>
+</form>
+</div>

@@ -1,0 +1,269 @@
+@model EcoBicycle.ViewModels.WalletHistoryIndexViewModel
+@{
+    ViewData["Title"] = "Tài khoản của tôi";
+    ViewData["ContentLanguage"] = "vi";
+}
+
+<main class="wallet-page" lang="vi">
+    <header class="wallet-page-heading mb-4">
+        <p class="text-success fw-semibold text-uppercase small mb-1">Ví Eco Bicycle</p>
+        <h1 class="mb-2">Tài khoản của tôi</h1>
+        <p class="text-body-secondary mb-0">Theo dõi riêng số dư ví, công nợ và các giao dịch tài chính của bạn.</p>
+    </header>
+
+    <section class="row g-3 mb-4" aria-label="Tóm tắt ví và công nợ">
+        <div class="col-lg-7">
+            <div class="card h-100 wallet-balance-card">
+                <div class="card-body wallet-overview-row p-3 p-md-4">
+                    <div>
+                        <p class="text-success fw-semibold text-uppercase small mb-1">Số dư ví hiện tại</p>
+                        <h2 class="display-6 fw-bold mb-0">@Model.WalletBalance.ToString("N0") <small class="fs-6 fw-normal">VND</small></h2>
+                        <p class="text-body-secondary small mt-2 mb-0">Lần cập nhật hồ sơ ví (giờ Việt Nam): @DisplayFormatting.VietnamDateTime(Model.WalletUpdatedAt). Thời điểm này có thể không trùng với giao dịch gần nhất.</p>
+                    </div>
+                    <a asp-controller="BankTransfer" asp-action="Index" class="btn btn-primary wallet-topup-action">Nạp tiền ngay</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card h-100 wallet-debt-card">
+                <div class="card-body">
+                    <p class="text-warning-emphasis fw-semibold text-uppercase small mb-1">Công nợ riêng</p>
+                    <h2 class="h5">Tổng nợ chưa thanh toán</h2>
+                    <p class="display-6 fw-bold mb-0">@Model.OutstandingDebt.ToString("N0") <small class="fs-6 fw-normal">VND</small></p>
+                    <p class="small text-body-secondary mb-0 mt-2">Khoản nợ không được cộng vào số dư ví.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card mb-4 wallet-history-section" aria-labelledby="wallet-transactions-heading">
+        <h2 id="wallet-transactions-heading" class="card-header h4 mb-0">Lịch sử giao dịch ví</h2>
+        <div class="card-body">
+            <p class="text-body-secondary">Các khoản trả xe hiển thị tổng phí, số tiền trừ từ ví và khoản nợ riêng nếu có. Thanh toán nợ được liệt kê một lần trong phần công nợ bên dưới.</p>
+            @if (Model.Transactions.Items.Count == 0)
+            {
+                <div class="wallet-empty-state" role="status">Chưa có giao dịch ví.</div>
+            }
+            else
+            {
+                <div class="wallet-record-list" aria-label="Các giao dịch ví">
+                    @foreach (var item in Model.Transactions.Items)
+                    {
+                        var transactionType = DisplayFormatting.TransactionType(item.Type);
+                        var transactionStatus = DisplayFormatting.FinancialStatus(item.Status);
+                        var isIncoming = item.Type == "TOPUP" || item.Type == "TEST_CREDIT";
+                        var amountClass = isIncoming ? "wallet-amount-incoming" : item.Amount < 0 ? "wallet-amount-outgoing" : "wallet-amount-neutral";
+                        var amountSign = isIncoming ? "+" : item.Amount < 0 ? "−" : string.Empty;
+                        <article class="wallet-record-card">
+                            <div class="wallet-record-main">
+                                <div class="wallet-record-heading">
+                                    <div class="wallet-record-labels">
+                                        <span class="badge rounded-pill @transactionType.BadgeClass" lang="vi">@transactionType.Label</span>
+                                        @{ var transactionStatusClass = item.Status == "SIMULATED" ? "wallet-simulated-status" : string.Empty; }
+                                        <span class="badge rounded-pill @transactionStatus.BadgeClass @transactionStatusClass" lang="vi">@transactionStatus.Label</span>
+                                    </div>
+                                    <time class="wallet-record-date">@DisplayFormatting.VietnamDateTime(item.CreatedAt)</time>
+                                </div>
+
+                                <p class="wallet-record-amount @amountClass mb-0">
+                                    <span class="visually-hidden">@(isIncoming ? "Tiền vào ví" : item.Amount < 0 ? "Tiền ra khỏi ví" : "Số tiền")</span>
+                                    @amountSign@Math.Abs(item.Amount).ToString("N0") <small>VND</small>
+                                </p>
+
+                                @if (item.Type == "RETURN" && item.ReturnBreakdownAvailable)
+                                {
+                                    <dl class="wallet-record-breakdown mb-0">
+                                        <div><dt>Phí trả xe</dt><dd>@item.ReturnFee!.Value.ToString("N0") VND</dd></div>
+                                        <div><dt>Đã trừ từ ví</dt><dd>@item.WalletPaidForReturn!.Value.ToString("N0") VND</dd></div>
+                                        <div><dt>Nợ phát sinh</dt><dd>@item.DebtCreatedForReturn!.Value.ToString("N0") VND</dd></div>
+                                    </dl>
+                                }
+                                else if (item.Type == "RETURN")
+                                {
+                                    <p class="small text-warning-emphasis mb-0">Phí trả xe: @Math.Abs(item.Amount).ToString("N0") VND. Chưa thể xác định an toàn phần tiền ví và nợ từ dữ liệu liên kết.</p>
+                                }
+                                else if (item.Type == "TEST_CREDIT" || item.Status == "SIMULATED")
+                                {
+                                    <p class="small text-body-secondary mb-0">Giao dịch mô phỏng — không phải khoản thanh toán đã xác minh.</p>
+                                }
+                                else if (item.Type == "TOPUP")
+                                {
+                                    <p class="small text-body-secondary mb-0">Khoản tiền đã được ghi vào ví sau khi yêu cầu được duyệt.</p>
+                                }
+
+                                <details class="wallet-record-details">
+                                    <summary>Chi tiết giao dịch</summary>
+                                    <dl class="wallet-detail-list mb-0">
+                                        <div><dt>Mã giao dịch ví</dt><dd><code>@item.TransactionId</code></dd></div>
+                                        @if (item.BicycleName is not null)
+                                        {
+                                            <div><dt>Xe</dt><dd>@item.BicycleName</dd></div>
+                                        }
+                                        @if (item.RelatedRentalId is not null)
+                                        {
+                                            <div><dt>Mã lượt thuê</dt><dd><code>@item.RelatedRentalId</code></dd></div>
+                                        }
+                                        @if (item.TopUpReference is not null)
+                                        {
+                                            <div><dt>Mã chuyển khoản Eco Bicycle</dt><dd><code>@item.TopUpReference</code></dd></div>
+                                        }
+                                    </dl>
+                                </details>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+            <partial name="_WalletHistoryPager" model="@(new EcoBicycle.ViewModels.WalletHistoryPagerViewModel { PageParameter = "transactionPage", CurrentPage = Model.Transactions.PageNumber, TotalPages = Model.Transactions.TotalPages, TransactionPage = Model.Transactions.PageNumber, DebtPage = Model.Debts.PageNumber, RepaymentPage = Model.Repayments.PageNumber, RequestPage = Model.TopUpRequests.PageNumber })" />
+        </div>
+    </section>
+
+    <section class="card mb-4 wallet-history-section wallet-debt-section" aria-labelledby="wallet-debts-heading">
+        <h2 id="wallet-debts-heading" class="card-header h4 mb-0">Công nợ và thanh toán</h2>
+        <div class="card-body">
+            <section class="wallet-financial-subsection mb-4" aria-labelledby="wallet-debt-list-heading">
+                <div class="wallet-subsection-heading">
+                    <div>
+                        <h3 id="wallet-debt-list-heading" class="h5 mb-1">Khoản nợ của tôi</h3>
+                        <p class="small text-body-secondary mb-0">Tổng nợ chưa thanh toán: <strong>@Model.OutstandingDebt.ToString("N0") VND</strong></p>
+                    </div>
+                </div>
+                @if (Model.Debts.Items.Count == 0)
+                {
+                    <div class="wallet-empty-state" role="status">Hiện chưa có khoản nợ nào.</div>
+                }
+                else
+                {
+                    <div class="wallet-record-list" aria-label="Các khoản nợ">
+                        @foreach (var debt in Model.Debts.Items)
+                        {
+                            var debtStatus = DisplayFormatting.DebtStatus(debt.Status);
+                            <article class="wallet-record-card">
+                                <div class="wallet-record-heading">
+                                    <div class="wallet-record-labels">
+                                        <span class="badge rounded-pill @debtStatus.BadgeClass" lang="vi">@debtStatus.Label</span>
+                                        @if (debt.BicycleName is not null) { <span class="wallet-record-secondary">@debt.BicycleName</span> }
+                                    </div>
+                                    <time class="wallet-record-date">Tạo lúc @DisplayFormatting.VietnamDateTime(debt.CreatedAt)</time>
+                                </div>
+                                <div class="wallet-debt-amounts">
+                                    <div><span>Khoản nợ ban đầu</span><strong>@debt.OriginalAmount.ToString("N0") VND</strong></div>
+                                    <div><span>Đã thanh toán</span><strong>@debt.AmountPaid.ToString("N0") VND</strong></div>
+                                    <div class="wallet-debt-remaining"><span>Còn lại</span><strong>@debt.RemainingAmount.ToString("N0") VND</strong></div>
+                                </div>
+                                <details class="wallet-record-details">
+                                    <summary>Chi tiết khoản nợ</summary>
+                                    <dl class="wallet-detail-list mb-0">
+                                        <div><dt>Mã khoản nợ</dt><dd><code>@debt.DebtId</code></dd></div>
+                                        @if (debt.RelatedRentalId is not null)
+                                        {
+                                            <div><dt>Mã lượt thuê</dt><dd><code>@debt.RelatedRentalId</code></dd></div>
+                                        }
+                                    </dl>
+                                </details>
+                            </article>
+                        }
+                    </div>
+                }
+                <partial name="_WalletHistoryPager" model="@(new EcoBicycle.ViewModels.WalletHistoryPagerViewModel { PageParameter = "debtPage", CurrentPage = Model.Debts.PageNumber, TotalPages = Model.Debts.TotalPages, TransactionPage = Model.Transactions.PageNumber, DebtPage = Model.Debts.PageNumber, RepaymentPage = Model.Repayments.PageNumber, RequestPage = Model.TopUpRequests.PageNumber })" />
+            </section>
+
+            <section class="wallet-financial-subsection" aria-labelledby="wallet-repayments-heading">
+                <div class="wallet-subsection-heading">
+                    <div>
+                        <h3 id="wallet-repayments-heading" class="h5 mb-1">Lịch sử thanh toán nợ</h3>
+                        <p class="small text-body-secondary mb-0">Các khoản thanh toán được hiển thị riêng, không lặp lại trong lịch sử giao dịch ví.</p>
+                    </div>
+                </div>
+                @if (Model.Repayments.Items.Count == 0)
+                {
+                    <div class="wallet-empty-state" role="status">Chưa có lần thanh toán nợ nào.</div>
+                }
+                else
+                {
+                    <div class="wallet-record-list" aria-label="Lịch sử thanh toán nợ">
+                        @foreach (var repayment in Model.Repayments.Items)
+                        {
+                            var repaymentStatus = DisplayFormatting.FinancialStatus(repayment.LedgerStatus);
+                            <article class="wallet-record-card">
+                                <div class="wallet-record-heading">
+                                    <div class="wallet-record-labels">
+                                        <span class="badge rounded-pill text-bg-secondary">Thanh toán nợ</span>
+                                        <span class="badge rounded-pill @repaymentStatus.BadgeClass" lang="vi">@repaymentStatus.Label</span>
+                                        @if (repayment.BicycleName is not null) { <span class="wallet-record-secondary">@repayment.BicycleName</span> }
+                                    </div>
+                                    <time class="wallet-record-date">@DisplayFormatting.VietnamDateTime(repayment.PaidAt)</time>
+                                </div>
+                                <p class="wallet-record-amount wallet-amount-outgoing mb-0">−@repayment.Amount.ToString("N0") <small>VND</small></p>
+                                <details class="wallet-record-details">
+                                    <summary>Chi tiết thanh toán</summary>
+                                    <dl class="wallet-detail-list mb-0">
+                                        <div><dt>Mã lần thanh toán</dt><dd><code>@repayment.RepaymentId</code></dd></div>
+                                        <div><dt>Mã khoản nợ</dt><dd><code>@repayment.DebtId</code></dd></div>
+                                        @if (repayment.RelatedRentalId is not null)
+                                        {
+                                            <div><dt>Mã lượt thuê</dt><dd><code>@repayment.RelatedRentalId</code></dd></div>
+                                        }
+                                    </dl>
+                                </details>
+                            </article>
+                        }
+                    </div>
+                }
+                <partial name="_WalletHistoryPager" model="@(new EcoBicycle.ViewModels.WalletHistoryPagerViewModel { PageParameter = "repaymentPage", CurrentPage = Model.Repayments.PageNumber, TotalPages = Model.Repayments.TotalPages, TransactionPage = Model.Transactions.PageNumber, DebtPage = Model.Debts.PageNumber, RepaymentPage = Model.Repayments.PageNumber, RequestPage = Model.TopUpRequests.PageNumber })" />
+            </section>
+        </div>
+    </section>
+
+    <section class="card mb-4 wallet-history-section wallet-pending-requests" aria-labelledby="wallet-topup-requests-heading">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h2 id="wallet-topup-requests-heading" class="h4 mb-0">Yêu cầu nạp tiền qua ngân hàng</h2>
+            <a asp-controller="BankTransfer" asp-action="Index" class="btn btn-sm btn-outline-primary">Tạo yêu cầu</a>
+        </div>
+        <div class="card-body">
+            <p class="alert alert-info">Yêu cầu nạp tiền được theo dõi riêng và chưa tính vào số dư ví cho đến khi được duyệt. Mã giao dịch bên dưới là thông tin khách hàng cung cấp, nếu có.</p>
+            @if (Model.TopUpRequests.Items.Count == 0)
+            {
+                <div class="wallet-empty-state" role="status">Chưa có yêu cầu nạp tiền.</div>
+            }
+            else
+            {
+                <div class="wallet-record-list" aria-label="Yêu cầu nạp tiền qua ngân hàng">
+                    @foreach (var request in Model.TopUpRequests.Items)
+                    {
+                        var requestStatus = DisplayFormatting.TopUpRequestStatus(request.Status);
+                        <article class="wallet-record-card">
+                            <div class="wallet-record-heading">
+                                <div class="wallet-record-labels">
+                                    <span class="badge rounded-pill @requestStatus.BadgeClass" lang="vi">@requestStatus.Label</span>
+                                    <span class="wallet-record-date">@DisplayFormatting.VietnamDateTime(request.CreatedAt)</span>
+                                </div>
+                                <p class="wallet-request-amount mb-0">@request.Amount.ToString("N0") <small>VND yêu cầu</small></p>
+                            </div>
+                            <details class="wallet-record-details">
+                                <summary>Chi tiết yêu cầu</summary>
+                                <dl class="wallet-detail-list mb-0">
+                                    <div><dt>Mã chuyển khoản Eco Bicycle</dt><dd><code>@request.TransferReference</code></dd></div>
+                                    <div>
+                                        <dt>Mã giao dịch khách hàng cung cấp</dt>
+                                        <dd>
+                                            @if (string.IsNullOrWhiteSpace(request.CustomerBankReference))
+                                            {
+                                                <span>Chưa cung cấp</span>
+                                            }
+                                            else
+                                            {
+                                                <code>@request.CustomerBankReference</code>
+                                            }
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </details>
+                        </article>
+                    }
+                </div>
+            }
+            <partial name="_WalletHistoryPager" model="@(new EcoBicycle.ViewModels.WalletHistoryPagerViewModel { PageParameter = "requestPage", CurrentPage = Model.TopUpRequests.PageNumber, TotalPages = Model.TopUpRequests.TotalPages, TransactionPage = Model.Transactions.PageNumber, DebtPage = Model.Debts.PageNumber, RepaymentPage = Model.Repayments.PageNumber, RequestPage = Model.TopUpRequests.PageNumber })" />
+        </div>
+    </section>
+</main>

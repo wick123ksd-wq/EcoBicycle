@@ -1,0 +1,202 @@
+@model EcoBicycle.ViewModels.BankTransferIndexViewModel
+@{
+    ViewData["Title"] = "Nạp ví qua chuyển khoản";
+    ViewData["ContentLanguage"] = "vi";
+    string LocalizeBankTransferFeedback(string value)
+    {
+        if (value.StartsWith("Request created as PENDING.", StringComparison.Ordinal))
+            return "Yêu cầu đã được tạo và đang chờ quản trị viên kiểm tra giao dịch thực nhận. Ví chưa được cộng tiền.";
+
+        return value switch
+        {
+            "Bank transfer details have not been configured yet." => "Thông tin chuyển khoản chưa được cấu hình.",
+            "Check the amount, bank transaction reference and payment slip file, then try again." => "Hãy kiểm tra số tiền, mã giao dịch ngân hàng và tệp biên lai rồi thử lại.",
+            "The request could not be saved. Please try again." => "Không thể lưu yêu cầu. Vui lòng thử lại.",
+            "Choose a valid payment slip file and try again." => "Hãy chọn tệp biên lai hợp lệ rồi thử lại.",
+            "Payment evidence saved. The request remains PENDING and the wallet was not credited." => "Đã lưu minh chứng. Yêu cầu vẫn đang chờ và ví chưa được cộng tiền.",
+            "The payment slip is invalid. Upload a PNG, JPEG, WebP or PDF file no larger than 5 MB." => "Tệp biên lai không hợp lệ. Hãy tải PNG, JPEG, WebP hoặc PDF có dung lượng tối đa 5 MB.",
+            "Evidence can only be uploaded while your request is pending." => "Chỉ có thể tải minh chứng khi yêu cầu đang chờ xử lý.",
+            "The payment slip could not be saved. Please try again." => "Không thể lưu tệp biên lai. Vui lòng thử lại.",
+            _ => value
+        };
+    }
+}
+
+<section class="bank-transfer-page" lang="vi" aria-labelledby="bank-transfer-heading">
+<header class="mt-4 mb-4">
+    <p class="text-success fw-semibold text-uppercase small mb-1">Nạp ví</p>
+    <h1 id="bank-transfer-heading" class="mb-2">Nạp ví qua chuyển khoản ngân hàng</h1>
+    <p class="text-body-secondary mb-0">Tạo yêu cầu, chuyển đúng số tiền và chờ quản trị viên xác minh giao dịch thực nhận.</p>
+</header>
+
+<section class="card border-0 mb-4" aria-label="Số dư ví hiện tại">
+    <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 p-md-4">
+        <div>
+            <p class="text-body-secondary small mb-1">Số dư ví hiện tại</p>
+            <p class="h2 fw-bold mb-0">@Model.WalletBalance.ToString("N0") <span class="fs-6 fw-normal">VND</span></p>
+        </div>
+        <a asp-controller="Wallet" asp-action="Index" class="btn btn-outline-primary">Xem lịch sử ví</a>
+    </div>
+</section>
+
+@if (TempData["BankTransferMessage"] is string message)
+{
+    <div class="alert alert-success" role="status" aria-live="polite">@LocalizeBankTransferFeedback(message)</div>
+}
+@if (TempData["BankTransferError"] is string error)
+{
+    <div class="alert alert-danger" role="alert" aria-live="assertive">@LocalizeBankTransferFeedback(error)</div>
+}
+
+<section class="card border-0 mb-4" aria-labelledby="bank-beneficiary-heading">
+    <h2 id="bank-beneficiary-heading" class="card-header h5 mb-0">Thông tin tài khoản nhận BIDV</h2>
+    <div class="card-body">
+        @if (!Model.IsBankConfigured)
+        {
+            <p class="alert alert-warning mb-0" role="status">Thông tin chuyển khoản chưa được cấu hình. Tạm thời chưa thể tạo yêu cầu nạp tiền.</p>
+        }
+        else
+        {
+            <dl class="row g-2 mb-0">
+                <dt class="col-12 col-sm-4 text-body-secondary">Ngân hàng</dt><dd class="col-12 col-sm-8 fw-semibold">@Model.BankName</dd>
+                <dt class="col-12 col-sm-4 text-body-secondary">Tên người nhận</dt><dd class="col-12 col-sm-8 fw-semibold">@Model.BeneficiaryName</dd>
+                <dt class="col-12 col-sm-4 text-body-secondary">Số tài khoản</dt><dd class="col-12 col-sm-8 fw-semibold">@Model.AccountNumber</dd>
+            </dl>
+            @if (Model.QrImageUrl is not null)
+            {
+                <figure class="text-center mt-3 mb-0">
+                    <img src="@Model.QrImageUrl" alt="Mã QR nhận chuyển khoản BIDV đã cấu hình" class="img-fluid rounded border p-2" style="max-width: 320px" />
+                    <figcaption class="form-text mt-2">Quét mã bằng ứng dụng ngân hàng, sau đó đối chiếu tên người nhận và số tài khoản trước khi chuyển tiền.</figcaption>
+                </figure>
+            }
+        }
+    </div>
+</section>
+
+@if (TempData["NewTopUpAmount"] is string newAmount && TempData["NewTopUpTransferReference"] is string newReference)
+{
+    <section class="alert alert-info border-0 shadow-sm" role="status" aria-labelledby="new-transfer-heading">
+        <h2 id="new-transfer-heading" class="h5">Thông tin chuyển khoản cho yêu cầu mới</h2>
+        <p class="mb-1">Chuyển chính xác <strong>@newAmount VND</strong> đến tài khoản nhận đã cấu hình.</p>
+        <p class="mb-1">Nhập nội dung chuyển khoản là mã duy nhất: <code id="new-transfer-reference">@newReference</code></p>
+        <button type="button" class="btn btn-sm btn-outline-primary touch-target" data-copy-target="new-transfer-reference" aria-controls="new-transfer-reference new-transfer-copy-status">Sao chép mã chuyển khoản</button>
+        <span id="new-transfer-copy-status" class="form-text d-block" aria-live="polite"></span>
+        <p class="mb-0">Đối chiếu số tiền và nội dung trong ứng dụng ngân hàng trước khi chuyển. Ví chỉ được cập nhật sau khi quản trị viên kiểm tra giao dịch BIDV thực nhận.</p>
+    </section>
+}
+
+<section class="card border-0 mb-4" aria-labelledby="create-topup-heading">
+    <h2 id="create-topup-heading" class="card-header h5 mb-0">Tạo yêu cầu nạp tiền</h2>
+    <div class="card-body">
+        <p>Sau khi tạo yêu cầu, hãy chuyển đúng số tiền và nhập đúng mã chuyển khoản riêng của yêu cầu. Yêu cầu sẽ ở trạng thái chờ cho đến khi quản trị viên kiểm tra tiền thực nhận trong BIDV.</p>
+        <p class="text-danger fw-semibold">Tạo yêu cầu hoặc tải biên lai lên không làm tăng số dư ví.</p>
+        <form asp-action="Create" method="post" enctype="multipart/form-data" data-lock-submit>
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+            <div class="row g-3">
+            <div class="col-12 col-md-8">
+                <label asp-for="Form.Amount" class="form-label">Số tiền (VND nguyên)</label>
+                <div class="bank-transfer-amount-presets mb-3" role="group" aria-label="Chọn nhanh số tiền nạp">
+                    <span class="form-label d-block">Chọn nhanh số tiền</span>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-primary touch-target" data-topup-amount="10000" aria-pressed="false" disabled="@(!Model.IsBankConfigured)">10.000 VND</button>
+                        <button type="button" class="btn btn-outline-primary touch-target" data-topup-amount="20000" aria-pressed="false" disabled="@(!Model.IsBankConfigured)">20.000 VND</button>
+                        <button type="button" class="btn btn-outline-primary touch-target" data-topup-amount="50000" aria-pressed="false" disabled="@(!Model.IsBankConfigured)">50.000 VND</button>
+                        <button type="button" class="btn btn-outline-primary touch-target" data-topup-amount="100000" aria-pressed="false" disabled="@(!Model.IsBankConfigured)">100.000 VND</button>
+                    </div>
+                    <span class="form-text">Chọn một mức để điền vào ô bên dưới. Bạn vẫn có thể tự nhập số tiền khác.</span>
+                </div>
+                <input asp-for="Form.Amount" class="form-control" type="number" min="1" step="1" disabled="@(!Model.IsBankConfigured)" />
+                <span asp-validation-for="Form.Amount" class="text-danger"></span>
+            </div>
+            <div class="col-12 col-md-8">
+                <label asp-for="Form.BankTransactionReference" class="form-label">Mã giao dịch ngân hàng (không bắt buộc)</label>
+                <input asp-for="Form.BankTransactionReference" class="form-control" maxlength="100" disabled="@(!Model.IsBankConfigured)" />
+                <span asp-validation-for="Form.BankTransactionReference" class="text-danger"></span>
+            </div>
+            <div class="col-12 col-md-8">
+                <label asp-for="Form.PaymentSlip" class="form-label">Biên lai chuyển khoản (không bắt buộc)</label>
+                <input asp-for="Form.PaymentSlip" class="form-control" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" disabled="@(!Model.IsBankConfigured)" />
+                <div class="form-text">PNG, JPEG, WebP hoặc PDF, tối đa 5 MB. Minh chứng được lưu riêng tư và chỉ quản trị viên xem được.</div>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary touch-target" disabled="@(!Model.IsBankConfigured)">Tạo yêu cầu</button>
+            </div>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="mb-4" aria-labelledby="my-topup-requests-heading">
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+    <div>
+        <p class="text-success fw-semibold text-uppercase small mb-1">Theo dõi trạng thái</p>
+        <h2 id="my-topup-requests-heading" class="mb-0">Yêu cầu của tôi</h2>
+    </div>
+</div>
+@if (Model.Requests.Count == 0)
+{
+    <div class="card border-0 text-center">
+        <div class="card-body py-4">
+            <h3 class="h5">Bạn chưa có yêu cầu nạp tiền nào</h3>
+            <p class="text-body-secondary mb-0">Các yêu cầu bạn tạo sẽ xuất hiện tại đây cùng trạng thái và thông tin minh chứng.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card border-0">
+    <div class="card-body p-2 p-md-3">
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <caption class="visually-hidden">Yêu cầu nạp tiền của bạn, trạng thái và minh chứng</caption>
+            <thead><tr><th scope="col" class="text-nowrap">Thời gian tạo (giờ Việt Nam)</th><th scope="col" class="text-nowrap">Số tiền cần chuyển</th><th scope="col">Mã chuyển khoản / nội dung</th><th scope="col">Mã giao dịch ngân hàng</th><th scope="col">Trạng thái</th><th scope="col">Minh chứng</th></tr></thead>
+            <tbody>
+            @foreach (var request in Model.Requests)
+            {
+                <tr>
+                    <td class="text-nowrap">@DisplayFormatting.VietnamDateTime(request.CreatedAt)</td>
+                    <td class="text-nowrap"><strong>Chuyển đúng @request.Amount.ToString("N0") VND</strong></td>
+                    <td><code id="transfer-reference-@request.RequestId" class="text-break">@request.TransferReference</code><div class="small">Nhập mã này làm nội dung chuyển khoản.</div><button type="button" class="btn btn-sm btn-outline-secondary touch-target mt-1" data-copy-target="transfer-reference-@request.RequestId" aria-controls="transfer-reference-@request.RequestId copy-status-@request.RequestId">Sao chép mã</button><span id="copy-status-@request.RequestId" class="form-text d-block" aria-live="polite"></span></td>
+                    <td>@(request.BankTransactionReference ?? "—")</td>
+                    <td>
+                        @{ var requestStatus = DisplayFormatting.TopUpRequestStatus(request.Status); }
+                        <span class="badge rounded-pill @requestStatus.BadgeClass" lang="vi">@requestStatus.Label</span>
+                        @if (request.RejectionReason is not null) { <div class="small text-danger">@request.RejectionReason</div> }
+                    </td>
+                    <td>
+                        @if (request.Status == "PENDING")
+                        {
+                            <form asp-action="UploadEvidence" asp-route-id="@request.RequestId" method="post" enctype="multipart/form-data" class="d-flex flex-column gap-2" data-lock-submit>
+                                @Html.AntiForgeryToken()
+                                <label class="form-label mb-0" for="bank-reference-@request.RequestId">Mã giao dịch ngân hàng (nếu có)</label>
+                                <input id="bank-reference-@request.RequestId" type="text" name="BankTransactionReference" class="form-control" maxlength="100" />
+                                <label class="form-label mb-0" for="payment-slip-@request.RequestId">Tệp minh chứng</label>
+                                <input id="payment-slip-@request.RequestId" type="file" name="PaymentSlip" class="form-control" accept=".png,.jpg,.jpeg,.webp,.pdf" required />
+                                <button type="submit" class="btn btn-outline-primary touch-target">Tải minh chứng lên</button>
+                            </form>
+                        }
+                        else if (request.HasEvidence)
+                        {
+                            <span lang="vi">Đã tải lên</span>
+                        }
+                        else
+                        {
+                            <span lang="vi">Không có minh chứng</span>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    </div>
+    </div>
+}
+
+<a asp-controller="Station" asp-action="Index" class="btn btn-link touch-target">Quay lại danh sách trạm</a>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

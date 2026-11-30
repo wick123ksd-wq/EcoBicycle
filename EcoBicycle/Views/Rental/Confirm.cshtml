@@ -1,0 +1,63 @@
+@model EcoBicycle.ViewModels.RentalQrViewModel
+@{
+    ViewData["Title"] = "Xác nhận thuê xe";
+    ViewData["ContentLanguage"] = "vi";
+}
+
+<section class="rental-ui-page rental-confirmation-page" lang="vi" aria-labelledby="rental-confirmation-page-heading">
+    <header class="rental-page-heading mb-4">
+        <span class="badge rounded-pill text-bg-success mb-2">Bước cuối</span>
+        <h1 id="rental-confirmation-page-heading" class="mb-2">Xác nhận thuê xe</h1>
+        <p class="text-body-secondary mb-0">Kiểm tra xe và đơn giá trước khi bắt đầu lượt thuê.</p>
+    </header>
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+    <section class="card border-0 mb-4 rental-confirm-card" aria-labelledby="rental-confirm-bike-heading">
+        <div class="card-body p-3 p-md-4">
+            <div class="rental-confirm-bike-heading mb-4">
+                <p class="text-uppercase text-success fw-semibold small mb-1">Xe bạn đã quét</p>
+                <h2 id="rental-confirm-bike-heading" class="h3 mb-2">@Model.BikeName</h2>
+                <p class="text-body-secondary mb-0"><span>Trạm nhận xe:</span> <strong class="text-body">@Model.StationName</strong></p>
+            </div>
+            <div class="row g-3 mb-4">
+                @{ var bikeStatus = DisplayFormatting.BicycleStatus(Model.BikeStatus); }
+                <div class="col-sm-6">
+                    <div class="rental-detail-tile h-100"><span class="text-body-secondary small d-block mb-2">Trạng thái xe</span><span class="badge @bikeStatus.BadgeClass" lang="vi">@bikeStatus.Label</span></div>
+                </div>
+                @{ var stationStatus = DisplayFormatting.StationStatus(Model.StationStatus); }
+                <div class="col-sm-6">
+                    <div class="rental-detail-tile h-100"><span class="text-body-secondary small d-block mb-2">Trạng thái trạm</span><span class="badge @stationStatus.BadgeClass" lang="vi">@stationStatus.Label</span></div>
+                </div>
+            </div>
+            @if (Model.CurrentHourlyPrice is decimal hourlyPrice)
+            {
+                <div class="rental-price-preview" aria-label="Thông tin giá thuê">
+                    <span class="text-body-secondary">Đơn giá hiện áp dụng</span>
+                    <strong class="d-block fs-3">@hourlyPrice.ToString("N0") VND <small class="fs-6 fw-normal">/ giờ</small></strong>
+                </div>
+            }
+        </div>
+    </section>
+
+@if (!Model.CanConfirm)
+{
+    <div class="alert alert-warning rental-state-message" role="status"><strong>Xe chưa thể cho thuê.</strong><span> Vui lòng quét xe đang có thể thuê tại một trạm hoạt động.</span></div>
+}
+else if (Model.CurrentHourlyPrice is null)
+{
+    <div class="alert alert-warning rental-state-message" role="status"><strong>Chưa thể xác nhận thuê.</strong><span> Hiện chưa xác định được duy nhất một chính sách giá đang áp dụng. Vui lòng thử lại sau hoặc liên hệ quản trị viên.</span></div>
+}
+else
+{
+    <div class="alert alert-info rental-pricing-note" role="note">
+        <h2 class="h6">Cách tính phí</h2>
+        <p>Phí thuê được tính khi bạn trả xe theo đơn giá đã lưu cho lượt thuê. Mỗi giờ lẻ dương được làm tròn lên thành một giờ.</p>
+        <p class="mb-0">Khi bắt đầu thuê, hệ thống chưa trừ phí thuê khỏi ví. Tài khoản, số dư ví, công nợ và chính sách giá sẽ được kiểm tra lại khi bạn xác nhận.</p>
+    </div>
+    <form asp-controller="Rental" asp-action="RentFromQr" method="post" data-lock-submit class="rental-confirm-actions">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="QrToken" />
+        <button type="submit" class="btn btn-primary btn-lg touch-target">Xác nhận thuê xe</button>
+    </form>
+}
+    <a asp-controller="Rental" asp-action="Scan" class="btn btn-outline-secondary touch-target mt-2">Quét xe khác</a>
+</section>

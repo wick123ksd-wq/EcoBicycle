@@ -2,10 +2,17 @@
 
 @{
     ViewData["Title"] = "Quản lý xe đạp";
+    ViewData["ContentLanguage"] = "vi";
 }
 
-<h1 class="mt-4 mb-2">Quản lý xe đạp</h1>
-<p class="text-muted">Danh sách xe đạp trong hệ thống</p>
+<div class="admin-page admin-bicycles-page">
+<header class="admin-page-heading">
+    <div>
+        <p class="admin-eyebrow">Eco Bicycle · Đội xe</p>
+        <h1>Quản lý xe đạp</h1>
+        <p class="text-muted mb-0">Danh sách xe đạp trong hệ thống</p>
+    </div>
+</header>
 
 @if (TempData["SuccessMessage"] != null)
 {
@@ -13,28 +20,37 @@
         @TempData["SuccessMessage"]
     </div>
 }
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger" role="alert">@TempData["ErrorMessage"]</div>
+}
 
+<nav class="admin-page-actions" aria-label="Thao tác xe đạp">
 <a asp-controller="Admin"
    asp-action="CreateBicycle"
-   class="btn btn-primary mb-3">
-    + Thêm xe đạp
+   class="btn btn-primary mb-3 touch-target">
+    Thêm xe đạp
 </a>
 
 <a asp-controller="Admin"
    asp-action="Index"
-   class="btn btn-secondary mb-3">
-    Back to Dashboard
+   class="btn btn-secondary mb-3 touch-target">
+    Quay lại bảng điều khiển
 </a>
 
-<div class="table-responsive">
-    <table class="table table-bordered table-hover align-middle">
+ </nav>
+
+<div class="table-responsive admin-management-table-wrap">
+    <table class="table table-hover align-middle admin-data-table admin-mobile-card-table admin-bicycle-table">
         <thead class="table-light">
             <tr>
-                <th>Bicycle ID</th>
-                <th>Bike Name</th>
-                <th>QR Code</th>
-                <th>Station</th>
-                <th>Status</th>
+                <th scope="col">Mã xe</th>
+                <th scope="col">Tên xe</th>
+                <th scope="col">QR Code</th>
+                <th scope="col">Trạm</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col">Thao tác</th>
+                <th scope="col">Quản lý trạng thái</th>
             </tr>
         </thead>
 
@@ -43,21 +59,78 @@
         {
             foreach (var bike in Model)
             {
-                var badgeClass = bike.TrangThai == "AVAILABLE"
-                    ? "bg-success"
-                    : bike.TrangThai == "RENTED"
-                        ? "bg-warning text-dark"
-                        : "bg-secondary";
+                var bikeStatus = DisplayFormatting.BicycleStatus(bike.TrangThai);
+                var canRentAtCurrentStation = bike.TrangThai == "AVAILABLE" && bike.TramXe?.TrangThai == "ACTIVE";
 
                 <tr>
-                    <td>@bike.IdXe</td>
-                    <td>@bike.TenXe</td>
-                    <td>@bike.MaQr</td>
-                    <td>@(bike.TramXe?.TenTram ?? "N/A")</td>
-                    <td>
-                        <span class="badge @badgeClass">
-                            @bike.TrangThai
-                        </span>
+                    <td data-label="Mã xe" class="admin-id-cell">
+                        <details class="admin-long-value">
+                            <summary>Xem mã xe</summary>
+                            <code>@bike.IdXe</code>
+                        </details>
+                    </td>
+                    <td data-label="Tên xe">
+                        <div class="admin-bike-name">
+                            <svg class="admin-bicycle-icon" viewBox="0 0 48 32" aria-hidden="true" focusable="false">
+                                <circle cx="10" cy="23" r="6"></circle><circle cx="37" cy="23" r="6"></circle>
+                                <path d="M10 23 18 10l8 13H10l7-9h9l4 9m-8-13h5m-7 0h-5m17 13h-3"></path>
+                            </svg>
+                            <span>@bike.TenXe</span>
+                        </div>
+                    </td>
+                    <td data-label="Mã QR">
+                        <a class="admin-qr-preview" asp-action="BicycleDetails" asp-route-id="@bike.IdXe" title="Xem và in mã QR của @bike.TenXe">
+                            <img class="admin-bicycle-qr" src="@Url.Action("BicycleQr", "Admin", new { id = bike.IdXe })"
+                                 alt="Mã QR của @bike.TenXe" width="64" height="64" loading="lazy" />
+                        </a>
+                        <details class="admin-long-value">
+                            <summary>Xem mã QR dạng văn bản</summary>
+                            <code>@bike.MaQr</code>
+                        </details>
+                    </td>
+                    <td data-label="Trạm">@(bike.TramXe?.TenTram ?? "N/A")</td>
+                    <td data-label="Trạng thái">
+                        @if (bike.TrangThai == "AVAILABLE" && !canRentAtCurrentStation)
+                        {
+                            <span class="badge text-bg-secondary" lang="vi">Không thể thuê: trạm ngừng hoạt động</span>
+                        }
+                        else
+                        {
+                            <span class="badge @bikeStatus.BadgeClass" lang="vi">
+                                @bikeStatus.Label
+                            </span>
+                        }
+                    </td>
+                    <td data-label="Thao tác" class="admin-row-actions">
+                        <a class="btn btn-sm btn-outline-primary touch-target" asp-action="BicycleDetails" asp-route-id="@bike.IdXe">Chi tiết / In</a>
+                        <a class="btn btn-sm btn-outline-secondary touch-target" asp-action="BicycleQr" asp-route-id="@bike.IdXe" asp-route-download="true">Tải mã QR</a>
+                    </td>
+                    <td data-label="Quản lý trạng thái" class="admin-row-actions">
+                        @if (bike.TrangThai == "AVAILABLE")
+                        {
+                            <form asp-action="MarkBicycleBroken" method="post" data-lock-submit class="d-inline-block mb-1"
+                                  onsubmit="return confirm('Xác nhận đánh dấu xe này bị hỏng?');">
+                                <input type="hidden" name="id" value="@bike.IdXe" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger touch-target">Báo hỏng xe</button>
+                            </form>
+                            <form asp-action="SuspendBicycle" method="post" data-lock-submit class="d-inline-block mb-1"
+                                  onsubmit="return confirm('Xác nhận tạm ngưng cho thuê xe này?');">
+                                <input type="hidden" name="id" value="@bike.IdXe" />
+                                <button type="submit" class="btn btn-sm btn-outline-warning touch-target">Tạm ngưng cho thuê</button>
+                            </form>
+                        }
+                        else if (bike.TrangThai == "BROKEN" || bike.TrangThai == "SUSPENDED")
+                        {
+                            <form asp-action="RestoreBicycle" method="post" data-lock-submit class="d-inline-block mb-1"
+                                  onsubmit="return confirm('Xác nhận khôi phục xe và cho phép thuê lại?');">
+                                <input type="hidden" name="id" value="@bike.IdXe" />
+                                <button type="submit" class="btn btn-sm btn-outline-success touch-target">@(bike.TrangThai == "BROKEN" ? "Khôi phục xe" : "Cho thuê lại")</button>
+                            </form>
+                        }
+                        else if (bike.TrangThai == "RENTED")
+                        {
+                            <span class="text-muted">Trạng thái do lượt thuê quản lý</span>
+                        }
                     </td>
                 </tr>
             }
@@ -65,11 +138,12 @@
         else
         {
             <tr>
-                <td colspan="5" class="text-center">
-                    No bicycles found.
+                <td colspan="7" class="text-center admin-table-empty">
+                    Chưa có xe đạp nào.
                 </td>
             </tr>
         }
         </tbody>
     </table>
+</div>
 </div>

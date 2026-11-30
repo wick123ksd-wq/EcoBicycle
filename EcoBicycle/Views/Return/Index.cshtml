@@ -1,38 +1,79 @@
 @model EcoBicycle.ViewModels.ReturnIndexViewModel
 @{
-    ViewData["Title"] = "Return a Bicycle";
+    ViewData["Title"] = "Trả xe đạp";
+    ViewData["ContentLanguage"] = "vi";
 }
 
-<h2 class="mt-4 mb-3">Your Active Bicycle Rentals</h2>
+<section class="rental-ui-page return-page" lang="vi" aria-labelledby="return-page-heading">
+    <header class="rental-page-heading mb-4">
+        <span class="badge rounded-pill text-bg-success mb-2">Kết thúc hành trình</span>
+        <h1 id="return-page-heading" class="mb-2">Lượt thuê đang hoạt động</h1>
+        <p class="text-body-secondary mb-0">Xem lại thông tin xe trước khi xác nhận trả.</p>
+    </header>
 
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
-{
-    <div class="alert alert-warning" role="alert">@Model.ErrorMessage</div>
-}
-
-@if (!Model.ActiveRentals.Any())
-{
-    <p>You have no active bicycle rentals to return.</p>
-}
-else
-{
-    <p>The final fee is calculated when you return the bicycle. Any positive fraction of an hour is billed as a full hour.</p>
-    @foreach (var rental in Model.ActiveRentals)
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
     {
-        <section class="card mb-3">
-            <div class="card-body">
-                <h3 class="h5">@rental.BikeName</h3>
-                <p><strong>Rental ID:</strong> @rental.RentalId</p>
-                <p><strong>Started (UTC):</strong> @rental.StartTimeUtc.ToString("yyyy-MM-dd HH:mm:ss 'UTC'")</p>
-                <p><strong>Saved hourly price:</strong> @rental.SavedHourlyPrice.ToString("N0") VND</p>
-                <form asp-controller="Return" asp-action="Return" method="post">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="RentalId" value="@rental.RentalId" />
-                    <button type="submit" class="btn btn-primary">Return Bicycle</button>
-                </form>
+        <div class="alert alert-warning rental-state-message" role="alert">@Model.ErrorMessage</div>
+    }
+
+    @if (!Model.ActiveRentals.Any())
+    {
+        <section class="card border-0 return-empty-state text-center" role="status">
+            <div class="card-body py-5">
+                <span class="return-empty-icon" aria-hidden="true">✓</span>
+                <h2 class="h4 mt-3">Bạn đang không có xe cần trả</h2>
+                <p class="text-body-secondary mb-4">Các lượt thuê đang hoạt động sẽ xuất hiện tại đây.</p>
+                <a asp-controller="Station" asp-action="Index" class="btn btn-outline-primary touch-target">Xem danh sách trạm</a>
             </div>
         </section>
     }
-}
+    else
+    {
+        <div class="alert alert-info rental-pricing-note" role="note">
+            <h2 class="h6">Lưu ý về phí trả xe</h2>
+            <p class="mb-0">Phí cuối cùng chỉ được xác định khi bạn gửi yêu cầu trả xe. Mỗi giờ lẻ dương được làm tròn lên thành một giờ. Số dư ví và công nợ có thể thay đổi, vì vậy trang này không hiển thị tổng phí ước tính.</p>
+        </div>
+        @foreach (var rental in Model.ActiveRentals)
+        {
+            <section class="card border-0 mb-3 return-rental-card" aria-labelledby="return-bike-@rental.RentalId">
+                <div class="card-body p-3 p-md-4">
+                    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+                        <div class="min-w-0">
+                            <p class="text-uppercase text-success fw-semibold small mb-1">Xe đạp đang thuê</p>
+                            <h2 id="return-bike-@rental.RentalId" class="h4 mb-2">@rental.BikeName</h2>
+                            <p class="text-body-secondary mb-0">Mã lượt thuê: <code class="text-break">@rental.RentalId</code></p>
+                        </div>
+                        <span class="badge rounded-pill text-bg-success">Đang thuê</span>
+                    </div>
 
-<a asp-controller="Station" asp-action="Index" class="btn btn-link">Back to Stations</a>
+                    <div class="row g-3 mb-4">
+                        <div class="col-sm-6">
+                            <div class="rental-detail-tile h-100">
+                                <span class="text-body-secondary small d-block mb-1">Bắt đầu lúc (giờ Việt Nam)</span>
+                                <strong>@DisplayFormatting.VietnamDateTime(rental.StartTimeUtc)</strong>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="rental-detail-tile h-100">
+                                <span class="text-body-secondary small d-block mb-1">Đơn giá giờ đã lưu</span>
+                                <strong>@rental.SavedHourlyPrice.ToString("N0") VND/giờ</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form asp-controller="Return" asp-action="Return" method="post" data-lock-submit class="return-confirmation-area">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="RentalId" value="@rental.RentalId" />
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="confirm-return-@rental.RentalId" required />
+                            <label class="form-check-label" for="confirm-return-@rental.RentalId">Tôi xác nhận muốn trả xe này ngay bây giờ.</label>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg touch-target">Xác nhận trả xe</button>
+                    </form>
+                </div>
+            </section>
+        }
+    }
+
+    <a asp-controller="Station" asp-action="Index" class="btn btn-link touch-target">Quay lại danh sách trạm</a>
+</section>

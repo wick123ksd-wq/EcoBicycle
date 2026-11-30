@@ -1,10 +1,11 @@
 @model EcoBicycle.ViewModels.LoginViewModel
 
 @{
-    ViewData["Title"] = "Login";
+    ViewData["Title"] = "Đăng nhập";
+    ViewData["ContentLanguage"] = "vi";
 }
 
-<h2 class="mt-4 mb-3">Login</h2>
+<h1 class="mt-4 mb-3">Đăng nhập</h1>
 
 <form asp-action="Login" asp-controller="Account" method="post" class="row g-3">
     @Html.AntiForgeryToken()
@@ -45,7 +46,8 @@
     <input type="hidden" asp-for="ReturnUrl" />
 
     <div class="col-12">
-        <button type="submit" class="btn btn-primary">Log in</button>
+        <button type="submit" class="btn btn-primary touch-target">Đăng nhập</button>
+        <a asp-controller="Account" asp-action="Register" class="btn btn-link touch-target">Tạo tài khoản mới</a>
     </div>
 </form>
 

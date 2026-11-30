@@ -1,8 +1,355 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@model EcoBicycle.ViewModels.CustomerHomeDashboardViewModel
+@{
+    ViewData["Title"] = "Di chuyển xanh cùng Eco Bicycle";
+    ViewData["ContentLanguage"] = "vi";
+    var isCustomer = User.IsInRole("CUSTOMER");
+    var isAdmin = User.IsInRole("ADMIN");
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+@if (isCustomer && Model is not null)
+{
+    <section class="d-none d-md-block mb-4" aria-labelledby="customer-overview-heading" lang="vi">
+        <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+            <div>
+                <p class="text-success fw-semibold text-uppercase small mb-1">Tổng quan tài khoản</p>
+                <h2 id="customer-overview-heading" class="h3 mb-0">Xin chào, @(string.IsNullOrWhiteSpace(Model.CustomerName) ? "bạn" : Model.CustomerName)</h2>
+            </div>
+            <a class="btn btn-outline-primary" asp-controller="Station" asp-action="Index">Khám phá trạm xe</a>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-sm-6 col-xl-3">
+                <article class="card h-100 border-0 border-start border-4 border-success">
+                    <div class="card-body">
+                        <p class="text-body-secondary small mb-2">Số dư ví</p>
+                        @if (Model.WalletBalance is decimal desktopWalletBalance)
+                        {
+                            <p class="h4 fw-bold mb-3">@desktopWalletBalance.ToString("N0") <span class="fs-6 fw-normal">VND</span></p>
+                            <a asp-controller="Wallet" asp-action="Index">Xem lịch sử ví</a>
+                        }
+                        else
+                        {
+                            <p class="mb-0">Chưa có thông tin ví.</p>
+                        }
+                    </div>
+                </article>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <article class="card h-100 border-0 border-start border-4 border-warning">
+                    <div class="card-body">
+                        <p class="text-body-secondary small mb-2">Công nợ chưa thanh toán</p>
+                        <p class="h4 fw-bold mb-3">@Model.OutstandingDebt.ToString("N0") <span class="fs-6 fw-normal">VND</span></p>
+                        <a asp-controller="Wallet" asp-action="Index">Xem chi tiết công nợ</a>
+                    </div>
+                </article>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <article class="card h-100 border-0 border-start border-4 border-primary">
+                    <div class="card-body">
+                        <p class="text-body-secondary small mb-2">Xe có thể thuê tại trạm tham khảo</p>
+                        @if (Model.Station is not null)
+                        {
+                            <p class="h4 fw-bold mb-2">@Model.Station.AvailableBikeCount</p>
+                            <p class="text-body-secondary small mb-3">@Model.Station.TenTram</p>
+                            <a asp-controller="Station" asp-action="Details" asp-route-id="@Model.Station.IdTram">Thông tin trạm</a>
+                        }
+                        else
+                        {
+                            <p class="mb-0">Hiện chưa có trạm đang hoạt động.</p>
+                        }
+                    </div>
+                </article>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <article class="card h-100 border-0 border-start border-4 border-info">
+                    <div class="card-body d-flex flex-column align-items-start">
+                        <p class="text-body-secondary small mb-2">Thao tác nhanh</p>
+                        <a class="btn btn-primary w-100 mb-2" asp-controller="Rental" asp-action="Scan">Quét mã QR để mượn</a>
+                        <a class="btn btn-outline-primary w-100 mb-2" asp-controller="Return" asp-action="Index">Trả xe đạp</a>
+                        <a class="btn btn-outline-secondary w-100 mb-2" asp-controller="BankTransfer" asp-action="Index">Nạp tiền</a>
+                        <a class="btn btn-link w-100" asp-controller="Wallet" asp-action="Index">Lịch sử ví</a>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+}
+
+@if (isCustomer && Model is not null)
+{
+    <section class="customer-mobile-dashboard" lang="vi" aria-label="Trang chủ khách hàng">
+        <header class="customer-app-header">
+            <a class="customer-app-brand" asp-controller="Home" asp-action="Index" aria-label="Eco Bicycle - Trang chủ">
+                <span class="customer-app-brand-mark" aria-hidden="true">E</span>
+                <span>Eco Bicycle</span>
+            </a>
+            <p class="customer-greeting mb-0">Xin chào, <strong>@(string.IsNullOrWhiteSpace(Model.CustomerName) ? "bạn" : Model.CustomerName)</strong></p>
+            <p class="customer-app-subtitle mb-0">Sẵn sàng cho hành trình xanh hôm nay?</p>
+        </header>
+
+        <section class="customer-station-card" aria-labelledby="customer-station-heading">
+            <div class="customer-section-heading">
+                <span class="customer-section-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                </span>
+                <div>
+                    <p class="customer-overline mb-1">Trạm tham khảo</p>
+                    <h1 id="customer-station-heading" class="h5 mb-0">Trạm đang hoạt động</h1>
+                </div>
+            </div>
+            @if (Model.Station is not null)
+            {
+                <h2 class="customer-station-name">@Model.Station.TenTram</h2>
+                <p class="customer-station-address">@Model.Station.DiaChi</p>
+                @if (Model.Station.AvailableBikeCount > 0)
+                {
+                    <p class="customer-location-note">Chưa sắp xếp theo vị trí GPS; đây là trạm đang hoạt động có xe.</p>
+                }
+                else
+                {
+                    <p class="customer-location-note">Không có xe nào hiện có thể thuê tại các trạm đang hoạt động.</p>
+                }
+                <div class="customer-station-metrics">
+                    <div><strong>@Model.Station.AvailableBikeCount</strong><span>Xe có thể thuê</span></div>
+                    <div><strong>@Model.Station.FreeDockingSlotCount</strong><span>Chỗ trống theo dữ liệu hệ thống</span></div>
+                </div>
+                <a class="customer-station-link" asp-controller="Station" asp-action="Details" asp-route-id="@Model.Station.IdTram">Xem thông tin trạm <span aria-hidden="true">→</span></a>
+            }
+            else
+            {
+                <p class="customer-empty-station mb-3">Hiện chưa có trạm đang hoạt động để hiển thị.</p>
+                <a class="customer-station-link" asp-controller="Station" asp-action="Index">Xem danh sách trạm <span aria-hidden="true">→</span></a>
+            }
+        </section>
+
+        <section class="customer-quick-actions" aria-labelledby="customer-actions-heading">
+            <div class="customer-mobile-section-title">
+                <h2 id="customer-actions-heading" class="h5 mb-0">Thao tác nhanh</h2>
+                <span>Chọn dịch vụ</span>
+            </div>
+            <div class="customer-action-grid">
+                <a class="customer-action-card customer-action-card-primary" asp-controller="Rental" asp-action="Scan" aria-label="Mượn xe đạp bằng cách quét mã QR">
+                    <span class="customer-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 8h3v3H8zM15 8h1M8 15h1M13 13h3v3h-3z"/></svg></span>
+                    <span class="customer-action-copy"><strong>Mượn xe đạp</strong><span>Quét mã QR trên xe để xem thông tin và xác nhận thuê</span></span>
+                </a>
+                <a class="customer-action-card" asp-controller="Return" asp-action="Index">
+                    <span class="customer-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/><path d="M15 4h5v5"/></svg></span>
+                    <strong>Trả xe đạp</strong><span>Xem lượt thuê đang hoạt động</span>
+                </a>
+                <a class="customer-action-card" asp-controller="BankTransfer" asp-action="Index">
+                    <span class="customer-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9h18M5 9V6l7-3 7 3v3M5 20v-8M10 20v-8M14 20v-8M19 20v-8M3 21h18"/></svg></span>
+                    <strong>Nạp tiền</strong><span>Chuyển khoản ngân hàng</span>
+                </a>
+                <a class="customer-action-card" asp-controller="Station" asp-action="Index">
+                    <span class="customer-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+                    <strong>Trạm xe</strong><span>Xem trạm và xe đang có</span>
+                </a>
+                <a class="customer-action-card" asp-controller="Wallet" asp-action="Index">
+                    <span class="customer-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v16H6.5A2.5 2.5 0 0 1 4 17.5zM4 7h16M16 13h4"/><circle cx="16" cy="13" r=".7"/></svg></span>
+                    <strong>Lịch sử ví</strong><span>Giao dịch và công nợ</span>
+                </a>
+            </div>
+        </section>
+
+        @if (Model.WalletBalance is decimal walletBalance)
+        {
+            <a class="customer-wallet-summary" asp-controller="Wallet" asp-action="Index" aria-label="Số dư ví: @walletBalance.ToString("N0") đồng. Mở lịch sử ví.">
+                <span class="customer-wallet-mark" aria-hidden="true">₫</span>
+                <span class="customer-wallet-label"><span>Số dư ví của bạn</span><strong>@walletBalance.ToString("N0") VND</strong></span>
+                <span class="customer-wallet-arrow" aria-hidden="true">›</span>
+            </a>
+            <a class="customer-debt-summary" asp-controller="Wallet" asp-action="Index">
+                <span>Công nợ chưa thanh toán</span>
+                <strong>@Model.OutstandingDebt.ToString("N0") VND</strong>
+            </a>
+        }
+        else
+        {
+            <p class="alert alert-info customer-wallet-missing">Chưa tìm thấy ví cho tài khoản này. Vui lòng liên hệ quản trị viên.</p>
+        }
+    </section>
+}
+
+@if (isCustomer && Model is not null)
+{
+    <section class="card border-success shadow-sm mb-4 customer-active-rental-summary" aria-labelledby="customer-active-rental-heading" lang="vi">
+        <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h2 id="customer-active-rental-heading" class="h5 mb-0">Lượt thuê hiện tại</h2>
+                @if (Model.ActiveRental is not null)
+                {
+                    var rentalStatus = DisplayFormatting.RentalStatus(Model.ActiveRental.Status);
+                    <span class="badge @rentalStatus.BadgeClass" lang="vi">@rentalStatus.Label</span>
+                }
+            </div>
+
+            @if (Model.ActiveRental is not null)
+            {
+                <h3 class="h6">@Model.ActiveRental.BicycleName</h3>
+                <dl class="row mb-3">
+                    <dt class="col-sm-5">Bắt đầu lúc (giờ Việt Nam)</dt>
+                    <dd class="col-sm-7">@DisplayFormatting.VietnamDateTime(Model.ActiveRental.StartTimeUtc)</dd>
+                    <dt class="col-sm-5">Đơn giá giờ đã lưu</dt>
+                    <dd class="col-sm-7">@Model.ActiveRental.SavedHourlyPrice.ToString("N0") VND/giờ</dd>
+                </dl>
+                <a class="btn btn-success touch-target" asp-controller="Return" asp-action="Index">Xem và trả xe</a>
+            }
+            else
+            {
+                <p class="mb-3">Bạn hiện không có lượt thuê xe nào đang hoạt động.</p>
+                <a class="btn btn-outline-success touch-target" asp-controller="Rental" asp-action="Scan">Quét mã QR để thuê xe</a>
+            }
+        </div>
+    </section>
+}
+
+<div class="home-desktop-landing home-landing" lang="vi">
+    <section class="home-hero mb-5" aria-labelledby="home-heading">
+        <div class="row align-items-center g-4 g-lg-5">
+            <div class="col-lg-7">
+                <span class="home-eyebrow"><span class="home-eyebrow-dot" aria-hidden="true"></span> Eco Bicycle · Di chuyển xanh</span>
+                <h1 id="home-heading" class="home-title">Di chuyển xanh, sống năng động cùng Eco Bicycle</h1>
+                <p class="home-lead">Thuê xe đạp dễ dàng, quét mã QR để bắt đầu hành trình và trả xe tại các trạm được hỗ trợ.</p>
+
+                <div class="d-flex flex-wrap gap-3 mt-4">
+                    @if (isCustomer)
+                    {
+                        <a class="btn btn-eco btn-lg" asp-controller="Station" asp-action="Index">Khám phá trạm xe</a>
+                        <a class="btn btn-outline-eco btn-lg" asp-controller="Rental" asp-action="Scan">Quét mã QR</a>
+                    }
+                    else if (isAdmin)
+                    {
+                        <a class="btn btn-eco btn-lg" asp-controller="Admin" asp-action="Index">Mở bảng điều khiển</a>
+                        <a class="btn btn-outline-eco btn-lg" href="#how-it-works">Tìm hiểu quy trình</a>
+                    }
+                    else if (!isAuthenticated)
+                    {
+                        <a class="btn btn-eco btn-lg" asp-controller="Account" asp-action="Register">Đăng ký</a>
+                        <a class="btn btn-outline-eco btn-lg" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                    }
+                    else
+                    {
+                        <a class="btn btn-outline-eco btn-lg" href="#how-it-works">Tìm hiểu cách sử dụng</a>
+                    }
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="home-hero-illustration" aria-hidden="true">
+                    <div class="home-illustration-orbit home-illustration-orbit-one"></div>
+                    <div class="home-illustration-orbit home-illustration-orbit-two"></div>
+                    <svg class="home-bicycle-art" viewBox="0 0 560 360" role="presentation" focusable="false">
+                        <circle cx="145" cy="242" r="76" />
+                        <circle cx="414" cy="242" r="76" />
+                        <path d="M145 242 225 118l83 124H145l111-75 65 75 36-124h-61" />
+                        <path d="M207 118h42M392 118h39M295 242h27M218 118l-17-18M225 118l-8 20" />
+                        <circle class="home-bike-hub" cx="308" cy="242" r="9" />
+                    </svg>
+                    <div class="home-illustration-note">
+                        <span class="home-note-icon" aria-hidden="true">✓</span>
+                        <span><strong>Sẵn sàng cho hành trình</strong><small>Chọn trạm, quét mã và bắt đầu</small></span>
+                    </div>
+                    <span class="home-illustration-leaf home-leaf-one" aria-hidden="true">✦</span>
+                    <span class="home-illustration-leaf home-leaf-two" aria-hidden="true">✦</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="how-it-works" class="home-section mb-5" aria-labelledby="steps-heading">
+        <div class="home-section-heading">
+            <span class="home-section-kicker">Bắt đầu thật dễ dàng</span>
+            <h2 id="steps-heading">Ba bước cho một hành trình xanh</h2>
+            <p>Làm quen với quy trình thuê và trả xe trên Eco Bicycle.</p>
+        </div>
+
+        <div class="row g-3 g-lg-4">
+            <div class="col-md-4">
+                <article class="home-step-card h-100">
+                    <span class="home-step-number">01</span>
+                    <div class="home-step-icon" aria-hidden="true">
+                        <svg viewBox="0 0 48 48"><path d="M24 43s15-14.2 15-26A15 15 0 1 0 9 17c0 11.8 15 26 15 26Z"/><circle cx="24" cy="17" r="5"/></svg>
+                    </div>
+                    <h3>Tìm trạm xe đạp</h3>
+                    <p>Khám phá danh sách trạm đang hoạt động và xem xe có thể thuê tại từng trạm.</p>
+                </article>
+            </div>
+            <div class="col-md-4">
+                <article class="home-step-card h-100">
+                    <span class="home-step-number">02</span>
+                    <div class="home-step-icon" aria-hidden="true">
+                        <svg viewBox="0 0 48 48"><path d="M7 7h13v13H7zM28 7h13v13H28zM7 28h13v13H7zM28 28h5v5h-5zM36 28h5v5h-5zM28 36h5v5h-5zM36 36h5v5h-5z"/><path d="M11 11h5v5h-5zM32 11h5v5h-5zM11 32h5v5h-5z"/></svg>
+                    </div>
+                    <h3>Quét mã QR trên xe</h3>
+                    <p>Quét mã để xem thông tin xe, xác nhận lựa chọn và bắt đầu lượt thuê.</p>
+                </article>
+            </div>
+            <div class="col-md-4">
+                <article class="home-step-card h-100">
+                    <span class="home-step-number">03</span>
+                    <div class="home-step-icon" aria-hidden="true">
+                        <svg viewBox="0 0 48 48"><path d="M24 43s15-14.2 15-26A15 15 0 1 0 9 17c0 11.8 15 26 15 26Z"/><path d="M18 24h12M24 18v12"/></svg>
+                    </div>
+                    <h3>Trả xe tại trạm hỗ trợ</h3>
+                    <p>Đưa xe đến trạm được hỗ trợ và hoàn tất thao tác trả xe trong hệ thống.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="home-features mb-5" aria-labelledby="features-heading">
+        <div class="home-section-heading">
+            <span class="home-section-kicker">Trải nghiệm Eco Bicycle</span>
+            <h2 id="features-heading">Thông tin rõ ràng trong mỗi chuyến đi</h2>
+        </div>
+        <div class="row g-3">
+            <div class="col-sm-6 col-lg-3">
+                <article class="home-feature-card h-100">
+                    <span class="home-feature-mark" aria-hidden="true">QR</span>
+                    <h3>Thuê xe bằng QR</h3>
+                    <p>Quét mã trên xe, xem thông tin và xác nhận trước khi thuê.</p>
+                </article>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <article class="home-feature-card h-100">
+                    <span class="home-feature-mark" aria-hidden="true">↩</span>
+                    <h3>Quy trình trả xe</h3>
+                    <p>Hoàn tất lượt thuê trên hệ thống và xem kết quả trả xe.</p>
+                </article>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <article class="home-feature-card h-100">
+                    <span class="home-feature-mark" aria-hidden="true">₫</span>
+                    <h3>Ví và lịch sử</h3>
+                    <p>Theo dõi số dư, giao dịch, khoản nợ và lịch sử thanh toán.</p>
+                </article>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <article class="home-feature-card h-100">
+                    <span class="home-feature-mark" aria-hidden="true">✓</span>
+                    <h3>Phí thuê minh bạch</h3>
+                    <p>Xem đơn giá đã áp dụng và chi tiết phí sau khi hoàn tất trả xe.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="home-final-cta text-center" aria-labelledby="start-heading">
+        <span class="home-section-kicker">Sẵn sàng bắt đầu?</span>
+        <h2 id="start-heading">Chọn hành trình của bạn hôm nay</h2>
+        <p>Eco Bicycle đồng hành cùng bạn trên những cung đường gần gũi hơn với thiên nhiên.</p>
+        @if (isCustomer)
+        {
+            <a class="btn btn-light btn-lg" asp-controller="Station" asp-action="Index">Khám phá trạm xe</a>
+        }
+        else if (isAdmin)
+        {
+            <a class="btn btn-light btn-lg" asp-controller="Admin" asp-action="Index">Mở bảng điều khiển</a>
+        }
+        else if (!isAuthenticated)
+        {
+            <a class="btn btn-light btn-lg" asp-controller="Account" asp-action="Register">Đăng ký sử dụng</a>
+        }
+    </section>
 </div>

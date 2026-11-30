@@ -2,75 +2,93 @@
 
 @{
     ViewData["Title"] = "Admin Dashboard";
+    ViewData["ContentLanguage"] = "vi";
 }
 
-<h1 class="mt-4 mb-2">Admin Dashboard</h1>
-<p class="text-muted">System Overview - Eco Bicycle</p>
+<div class="admin-page admin-dashboard-page">
+<header class="admin-page-heading">
+    <div>
+        <p class="admin-eyebrow">Eco Bicycle · Quản trị</p>
+        <h1>Bảng điều khiển quản trị</h1>
+        <p class="text-muted mb-0">Tổng quan hệ thống Eco Bicycle</p>
+    </div>
+</header>
 
-<div class="mb-3">
+<nav class="admin-page-actions" aria-label="Thao tác quản trị">
+    <a asp-controller="Admin"
+       asp-action="Stations"
+       class="btn btn-outline-primary touch-target">
+        Quản lý trạm xe
+    </a>
+    <a asp-controller="Admin"
+       asp-action="PricingPolicies"
+       class="btn btn-outline-primary touch-target">
+        Xem chính sách giá
+    </a>
     <a asp-controller="Admin"
        asp-action="Bicycles"
-       class="btn btn-primary">
+       class="btn btn-primary touch-target">
         Quản lý xe đạp
     </a>
-</div>
+</nav>
 
-<div class="row g-3 mt-3">
+<section class="row g-3 admin-metric-grid" aria-label="Chỉ số hệ thống">
 
     <div class="col-md-3">
-        <div class="card shadow-sm h-100">
+        <div class="card admin-metric-card h-100">
             <div class="card-body">
-                <h6 class="text-muted">Total Customers</h6>
-                <h2>@Model.TotalCustomers</h2>
+                <h2 class="admin-metric-label">Tổng khách hàng</h2>
+                <p class="admin-metric-value">@Model.TotalCustomers</p>
             </div>
         </div>
     </div>
 
     <div class="col-md-3">
-        <div class="card shadow-sm h-100">
+        <div class="card admin-metric-card h-100">
             <div class="card-body">
-                <h6 class="text-muted">Total Stations</h6>
-                <h2>@Model.TotalStations</h2>
-                <small>Active: @Model.ActiveStations</small>
+                <h2 class="admin-metric-label">Tổng trạm xe</h2>
+                <p class="admin-metric-value">@Model.TotalStations</p>
+                <small class="admin-metric-note">Đang hoạt động: @Model.ActiveStations</small>
             </div>
         </div>
     </div>
 
     <div class="col-md-3">
-        <div class="card shadow-sm h-100">
+        <div class="card admin-metric-card h-100">
             <div class="card-body">
-                <h6 class="text-muted">Total Bicycles</h6>
-                <h2>@Model.TotalBicycles</h2>
-                <small>Available: @Model.AvailableBicycles</small>
+                <h2 class="admin-metric-label">Tổng xe đạp</h2>
+                <p class="admin-metric-value">@Model.TotalBicycles</p>
+                <small class="admin-metric-note">Có thể thuê: <span data-admin-metric="rentable-bicycles">@Model.AvailableBicycles</span></small>
             </div>
         </div>
     </div>
 
     <div class="col-md-3">
-        <div class="card shadow-sm h-100">
+        <div class="card admin-metric-card h-100">
             <div class="card-body">
-                <h6 class="text-muted">Rented Bicycles</h6>
-                <h2>@Model.RentedBicycles</h2>
+                <h2 class="admin-metric-label">Xe đang được thuê</h2>
+                <p class="admin-metric-value">@Model.RentedBicycles</p>
             </div>
         </div>
     </div>
 
     <div class="col-md-3">
-        <div class="card shadow-sm h-100">
+        <div class="card admin-metric-card h-100">
             <div class="card-body">
-                <h6 class="text-muted">Active Rentals</h6>
-                <h2>@Model.ActiveRentals</h2>
+                <h2 class="admin-metric-label">Lượt thuê đang hoạt động</h2>
+                <p class="admin-metric-value">@Model.ActiveRentals</p>
             </div>
         </div>
     </div>
 
     <div class="col-md-3">
-        <div class="card shadow-sm h-100">
+        <div class="card admin-metric-card h-100">
             <div class="card-body">
-                <h6 class="text-muted">Effective Pricing Policies</h6>
-                <h2>@Model.EffectivePricingPolicies</h2>
+                <h2 class="admin-metric-label">Chính sách giá hiện áp dụng</h2>
+                <p class="admin-metric-value">@Model.EffectivePricingPolicies</p>
             </div>
         </div>
     </div>
 
+</section>
 </div>

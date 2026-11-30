@@ -124,6 +124,46 @@ namespace EcoBicycle.Tests.Services
         }
 
         [Fact]
+        public async Task Return_SucceedsWhenRentalStationHasBeenDeactivated()
+        {
+            using var ctx = GetContext();
+            var now = DateTime.UtcNow;
+            var rental = CreateActiveRental(ctx, "inactive-station-return", 100000m, now.AddMinutes(-30));
+            var station = await ctx.TramXes.SingleAsync(s => s.IdTram == "station1");
+            station.TrangThai = "INACTIVE";
+            await ctx.SaveChangesAsync();
+
+            var result = await new ReturnService(ctx, new FixedClock(now))
+                .ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
+
+            Assert.Equal("COMPLETED", result.TrangThai);
+            var bike = await ctx.XeDaps.SingleAsync(x => x.IdXe == rental.IdXe);
+            Assert.Equal("AVAILABLE", bike.TrangThai);
+            Assert.Equal("station1", bike.IdTram);
+            Assert.Equal("INACTIVE", (await ctx.TramXes.SingleAsync(s => s.IdTram == bike.IdTram)).TrangThai);
+        }
+
+        [Theory]
+        [InlineData("BROKEN")]
+        [InlineData("SUSPENDED")]
+        public async Task Return_PreservesMaintenanceStatusIfAlreadySet(string maintenanceStatus)
+        {
+            using var ctx = GetContext();
+            var now = DateTime.UtcNow;
+            var rental = CreateActiveRental(ctx, "maintenance-return-" + maintenanceStatus, 100000m, now.AddMinutes(-30));
+            var bike = await ctx.XeDaps.SingleAsync(x => x.IdXe == rental.IdXe);
+            bike.TrangThai = maintenanceStatus;
+            await ctx.SaveChangesAsync();
+
+            var returned = await new ReturnService(ctx, new FixedClock(now))
+                .ReturnBikeAsync(rental.IdPhieuThue, rental.IdTaiKhoan);
+
+            Assert.Equal("COMPLETED", returned.TrangThai);
+            Assert.Equal(maintenanceStatus,
+                await ctx.XeDaps.AsNoTracking().Where(x => x.IdXe == rental.IdXe).Select(x => x.TrangThai).SingleAsync());
+        }
+
+        [Fact]
         public async Task ConcurrentReturns_OnlyOneRequestCanChargeTheRental()
         {
             var connectionString = new SqliteConnectionStringBuilder

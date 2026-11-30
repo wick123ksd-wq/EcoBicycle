@@ -1,0 +1,89 @@
+@model IReadOnlyList<EcoBicycle.ViewModels.AdminStationListItemViewModel>
+
+@{
+    ViewData["Title"] = "Quản lý trạm xe";
+    ViewData["ContentLanguage"] = "vi";
+}
+
+<div class="admin-page admin-stations-page">
+<header class="admin-page-heading">
+    <div>
+        <p class="admin-eyebrow">Eco Bicycle · Mạng lưới trạm</p>
+        <h1>Quản lý trạm xe</h1>
+        <p class="text-muted mb-0">Thông tin, sức chứa và trạng thái hoạt động của các trạm</p>
+    </div>
+    <a asp-controller="Admin" asp-action="CreateStation" class="btn btn-primary touch-target">Tạo trạm mới</a>
+</header>
+
+@if (TempData["SuccessMessage"] is string message)
+{
+    <div class="alert alert-success" role="alert">@message</div>
+}
+
+<div class="table-responsive admin-management-table-wrap">
+    <table class="table table-hover align-middle admin-data-table admin-mobile-card-table admin-station-table">
+        <thead class="table-light">
+            <tr>
+                <th scope="col">Mã trạm</th>
+                <th scope="col">Tên trạm</th>
+                <th scope="col">Địa chỉ</th>
+                <th scope="col">Sức chứa</th>
+                <th scope="col">Số xe hiện có</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="7" class="text-center py-5 text-muted admin-table-empty">Chưa có trạm xe nào.</td></tr>
+        }
+        else
+        {
+        @foreach (var station in Model)
+        {
+            <tr>
+                <td data-label="Mã trạm" class="admin-id-cell">
+                    <details class="admin-long-value">
+                        <summary>Xem mã trạm</summary>
+                        <code>@station.IdTram</code>
+                    </details>
+                </td>
+                <td data-label="Tên trạm"><strong>@station.TenTram</strong></td>
+                <td data-label="Địa chỉ" class="admin-station-address">@station.DiaChi</td>
+                <td data-label="Sức chứa"><span class="admin-station-metric">@station.SucChua <small>chỗ</small></span></td>
+                <td data-label="Số xe hiện có"><span class="admin-station-metric">@station.SoXe <small>xe</small></span></td>
+                @{ var stationStatus = DisplayFormatting.StationStatus(station.TrangThai); }
+                <td data-label="Trạng thái"><span class="badge @stationStatus.BadgeClass" lang="vi">@stationStatus.Label</span></td>
+                <td data-label="Thao tác">
+                    <div class="station-admin-actions admin-row-actions">
+                    <a asp-controller="Admin" asp-action="EditStation" asp-route-id="@station.IdTram" class="btn btn-sm btn-outline-primary touch-target">Sửa</a>
+                    @if (station.TrangThai == "ACTIVE")
+                    {
+                        <details class="station-deactivate-confirmation">
+                            <summary class="btn btn-sm btn-outline-danger touch-target">Ngừng hoạt động</summary>
+                            <div class="station-confirmation-panel">
+                                <p class="mb-2">Xác nhận ngừng hoạt động trạm <strong>@station.TenTram</strong>?</p>
+                                <form asp-controller="Admin" asp-action="DeactivateStation" asp-route-id="@station.IdTram" method="post" data-lock-submit>
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-danger touch-target">Xác nhận ngừng trạm</button>
+                                </form>
+                            </div>
+                        </details>
+                    }
+                    else
+                    {
+                        <form asp-controller="Admin" asp-action="ActivateStation" asp-route-id="@station.IdTram" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-outline-success touch-target">Kích hoạt</button>
+                        </form>
+                    }
+                    </div>
+                </td>
+            </tr>
+        }
+        }
+        </tbody>
+    </table>
+</div>
+</div>

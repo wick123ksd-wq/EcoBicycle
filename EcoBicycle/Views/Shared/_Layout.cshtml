@@ -1,5 +1,14 @@
 @using System
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostingEnvironment
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    var contentLanguage = ViewData["ContentLanguage"] as string ?? "en";
+    string ActiveClass(string controller, string? action = null) =>
+        currentController == controller && (action == null || currentAction == action) ? "active fw-semibold" : string.Empty;
+    string? CurrentPage(string controller, string? action = null) =>
+        currentController == controller && (action == null || currentAction == action) ? "page" : null;
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,62 +20,84 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/EcoBicycle.styles.css" asp-append-version="true" />
 </head>
-<body>
+<body class="@(User.IsInRole("CUSTOMER") ? "has-customer-bottom-nav" : string.Empty)">
+    <a class="eco-skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+        <nav class="navbar navbar-expand-xl navbar-light bg-white border-bottom box-shadow mb-3 eco-site-navbar" aria-label="Điều hướng chính" lang="vi">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">EcoBicycle</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+                <a class="navbar-brand eco-brand" asp-area="" asp-controller="Home" asp-action="Index">EcoBicycle</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#main-navigation" aria-controls="main-navigation"
+                        aria-expanded="false" aria-label="Mở hoặc đóng điều hướng">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
+                <div class="navbar-collapse collapse justify-content-between" id="main-navigation">
+                    <ul class="navbar-nav flex-grow-1 eco-primary-navigation">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link text-dark @ActiveClass("Home", "Index")" aria-current="@CurrentPage("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                            <a class="nav-link text-dark @ActiveClass("Home", "Privacy")" aria-current="@CurrentPage("Home", "Privacy")" asp-area="" asp-controller="Home" asp-action="Privacy">Quyền riêng tư</a>
                         </li>
                         @if (User.IsInRole("CUSTOMER"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Station" asp-action="Index">Stations</a>
+                                <a class="nav-link text-dark @ActiveClass("Station")" aria-current="@CurrentPage("Station")" asp-controller="Station" asp-action="Index">Trạm xe</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Return" asp-action="Index">Return Bicycle</a>
+                                <a class="nav-link text-dark @ActiveClass("Rental")" aria-current="@CurrentPage("Rental")" asp-controller="Rental" asp-action="Scan">Quét mã thuê xe</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @ActiveClass("Return")" aria-current="@CurrentPage("Return")" asp-controller="Return" asp-action="Index">Trả xe</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @ActiveClass("BankTransfer")" aria-current="@CurrentPage("BankTransfer")" asp-controller="BankTransfer" asp-action="Index">Nạp tiền</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @ActiveClass("Wallet")" aria-current="@CurrentPage("Wallet")" asp-controller="Wallet" asp-action="Index">Ví của tôi</a>
                             </li>
                             @if (HostingEnvironment.IsDevelopment() && string.Equals(Environment.GetEnvironmentVariable("DevelopmentTestTopUp__Enabled"), "true", StringComparison.OrdinalIgnoreCase))
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link text-dark" asp-controller="TopUp" asp-action="Index">Development Test Wallet</a>
+                                    <a class="nav-link text-dark @ActiveClass("TopUp")" aria-current="@CurrentPage("TopUp")" asp-controller="TopUp" asp-action="Index">Nạp thử (Development)</a>
                                 </li>
                             }
                         }
                         @if (User.IsInRole("ADMIN"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Admin" asp-action="Index">Admin Dashboard</a>
+                                <a class="nav-link text-dark @ActiveClass("Admin", "Index")" aria-current="@CurrentPage("Admin", "Index")" asp-controller="Admin" asp-action="Index">Bảng điều khiển</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @ActiveClass("Admin", "Stations")" aria-current="@CurrentPage("Admin", "Stations")" asp-controller="Admin" asp-action="Stations">Quản lý trạm xe</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @ActiveClass("Admin", "Bicycles")" aria-current="@CurrentPage("Admin", "Bicycles")" asp-controller="Admin" asp-action="Bicycles">Quản lý xe đạp</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @ActiveClass("Admin", "PricingPolicies")" aria-current="@CurrentPage("Admin", "PricingPolicies")" asp-controller="Admin" asp-action="PricingPolicies">Chính sách giá</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark @ActiveClass("AdminTopUp")" aria-current="@CurrentPage("AdminTopUp")" asp-controller="AdminTopUp" asp-action="Index">Duyệt yêu cầu nạp ví</a>
                             </li>
                         }
                     </ul>
-                    <ul class="navbar-nav">
+                    <ul class="navbar-nav eco-account-navigation">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline nav-logout-form">
                                     @Html.AntiForgeryToken()
-                                    <button type="submit" class="btn btn-link nav-link text-dark">Logout</button>
+                                    <button type="submit" class="btn btn-link nav-link text-dark touch-target">Đăng xuất</button>
                                 </form>
                             </li>
                         }
                         else
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Account" asp-action="Login">Login</a>
+                                <a class="nav-link text-dark @ActiveClass("Account", "Login")" aria-current="@CurrentPage("Account", "Login")" asp-controller="Account" asp-action="Login">Đăng nhập</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Account" asp-action="Register">Register</a>
+                                <a class="nav-link text-dark @ActiveClass("Account", "Register")" aria-current="@CurrentPage("Account", "Register")" asp-controller="Account" asp-action="Register">Đăng ký</a>
                             </li>
                         }
                     </ul>
@@ -74,15 +105,35 @@
             </div>
         </nav>
     </header>
+    @if (User.IsInRole("CUSTOMER"))
+    {
+        <nav class="mobile-customer-navigation" aria-label="Điều hướng khách hàng" lang="vi">
+            <a class="mobile-customer-nav-item @ActiveClass("Home", "Index")" aria-current="@CurrentPage("Home", "Index")" asp-controller="Home" asp-action="Index">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Trang chủ</span>
+            </a>
+            <a class="mobile-customer-nav-item @ActiveClass("Station")" aria-current="@CurrentPage("Station")" asp-controller="Station" asp-action="Index">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Trạm xe</span>
+            </a>
+            <a class="mobile-customer-nav-item @ActiveClass("Rental")" aria-current="@CurrentPage("Rental")" asp-controller="Rental" asp-action="Scan">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 8h3v3H8zM15 8h1M8 15h1M13 13h3v3h-3z"/></svg><span>Mượn xe</span>
+            </a>
+            <a class="mobile-customer-nav-item @ActiveClass("Return")" aria-current="@CurrentPage("Return")" asp-controller="Return" asp-action="Index">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg><span>Trả xe</span>
+            </a>
+            <a class="mobile-customer-nav-item @ActiveClass("Wallet", "Index") @ActiveClass("BankTransfer")" aria-current="@(CurrentPage("Wallet", "Index") ?? CurrentPage("BankTransfer"))" asp-controller="Wallet" asp-action="Index">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v16H6.5A2.5 2.5 0 0 1 4 17.5zM4 7h16M16 13h4"/><circle cx="16" cy="13" r=".7"/></svg><span>Ví</span>
+            </a>
+        </nav>
+    }
     <div class="container">
-        <main role="main" class="pb-3">
+        <main id="main-content" role="main" tabindex="-1" class="pb-3" lang="@contentLanguage">
             @RenderBody()
         </main>
     </div>
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2569 - EcoBicycle - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            &copy; @DisplayFormatting.GregorianYear(DateTime.Now) - EcoBicycle - <a lang="vi" asp-area="" asp-controller="Home" asp-action="Privacy">Quyền riêng tư</a>
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

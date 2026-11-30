@@ -9,6 +9,8 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddDbContext<EcoBicycleContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Server=(localdb)\\MSSQLLocalDB;Database=EcoBicycleDb;Trusted_Connection=True;MultipleActiveResultSets=true"));
+builder.Services.Configure<EcoBicycle.Configuration.BankTransferOptions>(
+    builder.Configuration.GetSection(EcoBicycle.Configuration.BankTransferOptions.SectionName));
 builder.Services.AddSingleton<Microsoft.AspNetCore.Identity.IPasswordHasher<EcoBicycle.Models.TaiKhoan>, Microsoft.AspNetCore.Identity.PasswordHasher<EcoBicycle.Models.TaiKhoan>>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -22,10 +24,13 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<EcoBicycle.Services.IAuthService, EcoBicycle.Services.AuthService>();
 builder.Services.AddScoped<EcoBicycle.Services.IStationService, EcoBicycle.Services.StationService>();
 builder.Services.AddScoped<EcoBicycle.Services.IRentalService, EcoBicycle.Services.RentalService>();
+builder.Services.AddSingleton<EcoBicycle.Services.IBicycleQrCodeService, EcoBicycle.Services.BicycleQrCodeService>();
 builder.Services.AddScoped<EcoBicycle.Services.IReturnService, EcoBicycle.Services.ReturnService>();
 builder.Services.AddScoped<EcoBicycle.Services.ITopUpService, EcoBicycle.Services.TopUpService>();
 builder.Services.AddScoped<EcoBicycle.Services.IDevelopmentTopUpAccessGuard, EcoBicycle.Services.DevelopmentTopUpAccessGuard>();
 builder.Services.AddScoped<EcoBicycle.Services.IDevelopmentTopUpService, EcoBicycle.Services.DevelopmentTopUpService>();
+builder.Services.AddScoped<EcoBicycle.Services.IBankTransferRequestService, EcoBicycle.Services.BankTransferRequestService>();
+builder.Services.AddScoped<EcoBicycle.Services.IBankTransferEvidenceStore, EcoBicycle.Services.LocalBankTransferEvidenceStore>();
 builder.Services.AddSingleton<EcoBicycle.Utilities.IClock, EcoBicycle.Utilities.SystemClock>();
 
 var app = builder.Build();
@@ -69,3 +74,5 @@ app.MapControllerRoute(
 
 
 app.Run();
+
+public partial class Program { }

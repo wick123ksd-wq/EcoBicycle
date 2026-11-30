@@ -1,51 +1,100 @@
 @model IList<EcoBicycle.ViewModels.StationItemDto>
 @{
-    ViewData["Title"] = "Stations";
+    ViewData["Title"] = "Danh sách trạm xe";
+    ViewData["ContentLanguage"] = "vi";
     var query = ViewData["Query"] as string ?? string.Empty;
 }
-<h2 class="mt-4 mb-3">Station List</h2>
+<header class="d-flex flex-wrap align-items-end justify-content-between gap-2 mt-4 mb-4" lang="vi">
+    <div>
+        <p class="text-success fw-semibold text-uppercase small mb-1">Khám phá Eco Bicycle</p>
+        <h1 class="mb-1">Danh sách trạm xe</h1>
+        <p class="text-body-secondary mb-0">Tìm trạm đang hoạt động và kiểm tra xe có thể thuê.</p>
+    </div>
+</header>
 
-<form class="row g-3 mb-4" method="get" asp-controller="Station" asp-action="Index">
-    <div class="col-auto">
-        <input type="text" name="query" class="form-control" placeholder="Search by name or address" value="@query" />
+<section class="card border-0 mb-4" aria-label="Tìm kiếm trạm">
+    <div class="card-body">
+        <form class="row g-3 align-items-end" method="get" asp-controller="Station" asp-action="Index">
+            <div class="col-12 col-md-7 col-lg-5">
+                <label for="station-search" class="form-label fw-semibold">Tìm trạm theo tên hoặc địa chỉ</label>
+                <input id="station-search" type="text" name="query" class="form-control" placeholder="Nhập tên hoặc địa chỉ trạm" value="@query" />
+            </div>
+            <div class="col-12 col-md-auto">
+                <button type="submit" class="btn btn-primary station-search-submit">Tìm kiếm</button>
+            </div>
+        </form>
     </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-primary">Search</button>
-    </div>
-</form>
+</section>
 
 @if (!Model.Any())
 {
     if (!string.IsNullOrWhiteSpace(query))
     {
-        <p>No stations match your search.</p>
+        <div class="card border-0 text-center py-4">
+            <div class="card-body">
+                <span class="display-6 text-secondary" aria-hidden="true">⌕</span>
+                <h2 class="h5 mt-2">Không tìm thấy trạm phù hợp</h2>
+                <p class="text-body-secondary mb-0">Thử tìm bằng tên hoặc địa chỉ khác.</p>
+            </div>
+        </div>
     }
     else
     {
-        <p>No active stations available.</p>
+        <div class="card border-0 text-center py-4">
+            <div class="card-body">
+                <span class="display-6 text-secondary" aria-hidden="true">⌖</span>
+                <h2 class="h5 mt-2">Chưa có trạm đang hoạt động</h2>
+                <p class="text-body-secondary mb-0">Danh sách trạm sẽ xuất hiện tại đây khi có trạm hoạt động.</p>
+            </div>
+        </div>
     }
 }
 else
 {
-    <div class="table-responsive">
-        <table class="table table-striped">
+    <div class="station-mobile-cards">
+        @foreach (var station in Model)
+        {
+            var hasAvailableBikes = station.AvailableBikeCount > 0;
+            <article class="station-mobile-card border-start border-4 @(hasAvailableBikes ? "border-success" : "border-secondary")">
+                <div class="station-mobile-card-heading">
+                    <span class="station-mobile-pin" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+                    <div class="min-w-0 flex-grow-1">
+                        <h2 class="h5 mb-2">@station.TenTram</h2>
+                        <span class="badge bg-success-subtle text-success-emphasis">Đang hoạt động</span>
+                    </div>
+                </div>
+                <p class="station-mobile-address">@station.DiaChi</p>
+                <div class="station-mobile-card-footer">
+                    <span class="badge rounded-pill @(hasAvailableBikes ? "bg-success-subtle text-success-emphasis" : "bg-secondary-subtle text-secondary-emphasis")">
+                        <strong>@station.AvailableBikeCount</strong> @(hasAvailableBikes ? "xe có thể thuê" : "chưa có xe khả dụng")
+                    </span>
+                    <a class="btn btn-sm btn-outline-primary station-list-action" asp-controller="Station" asp-action="Details" asp-route-id="@station.IdTram">Xem chi tiết</a>
+                </div>
+            </article>
+        }
+    </div>
+    <div class="table-responsive station-list-desktop">
+        <table class="table table-striped align-middle mb-0">
             <thead class="table-dark">
                 <tr>
-                    <th>Name</th>
-                    <th>Address</th>
-                    <th>Available Bikes</th>
-                    <th></th>
+                    <th>Tên trạm</th>
+                    <th>Địa chỉ</th>
+                    <th>Trạng thái</th>
+                    <th>Xe có thể thuê</th>
+                    <th><span class="visually-hidden">Thao tác</span></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var station in Model)
                 {
                     <tr>
+                        @{ var hasAvailableBikes = station.AvailableBikeCount > 0; }
                         <td>@station.TenTram</td>
                         <td>@station.DiaChi</td>
-                        <td>@station.AvailableBikeCount</td>
+                        <td><span class="badge bg-success-subtle text-success-emphasis">Đang hoạt động</span></td>
+                        <td><span class="badge rounded-pill @(hasAvailableBikes ? "bg-success-subtle text-success-emphasis" : "bg-secondary-subtle text-secondary-emphasis")">@station.AvailableBikeCount</span></td>
                         <td>
-                            <a class="btn btn-sm btn-outline-primary" asp-controller="Station" asp-action="Details" asp-route-id="@station.IdTram">Details</a>
+                            <a class="btn btn-sm btn-outline-primary station-list-action" asp-controller="Station" asp-action="Details" asp-route-id="@station.IdTram">Xem chi tiết</a>
                         </td>
                     </tr>
                 }

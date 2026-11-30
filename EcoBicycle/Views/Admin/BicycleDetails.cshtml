@@ -1,0 +1,58 @@
+@model EcoBicycle.Models.XeDap
+@{
+    ViewData["Title"] = "Chi tiết xe đạp";
+    ViewData["ContentLanguage"] = "vi";
+}
+
+<div class="admin-page admin-bicycle-details-page">
+<header class="admin-page-heading">
+    <div>
+        <p class="admin-eyebrow">Eco Bicycle · Đội xe</p>
+        <h1>Chi tiết xe đạp</h1>
+        <p class="text-muted mb-0">Thông tin nhận diện và mã QR của xe</p>
+    </div>
+</header>
+<section class="card admin-details-card mb-4" aria-label="Thông tin xe đạp">
+<div class="card-body">
+<dl class="row mb-0">
+    <dt class="col-sm-3">Tên xe</dt><dd class="col-sm-9">@Model.TenXe</dd>
+    <dt class="col-sm-3">Mã xe</dt><dd class="col-sm-9 text-break">@Model.IdXe</dd>
+    <dt class="col-sm-3">Trạm</dt><dd class="col-sm-9">@(Model.TramXe?.TenTram ?? "Không có thông tin")</dd>
+    @{ var bikeStatus = DisplayFormatting.BicycleStatus(Model.TrangThai); }
+    <dt class="col-sm-3">Trạng thái</dt>
+    <dd class="col-sm-9">
+        @if (Model.TrangThai == "AVAILABLE" && Model.TramXe?.TrangThai != "ACTIVE")
+        {
+            <span class="badge text-bg-secondary" lang="vi">Không thể thuê: trạm ngừng hoạt động</span>
+        }
+        else
+        {
+            <span class="badge @bikeStatus.BadgeClass" lang="vi">@bikeStatus.Label</span>
+        }
+    </dd>
+</dl>
+</div>
+</section>
+
+<section class="card admin-qr-card text-center mb-3" aria-label="Mã QR có thể in" lang="vi">
+    <div class="card-body">
+    <h2>@Model.TenXe</h2>
+    <img src="@Url.Action("BicycleQr", "Admin", new { id = Model.IdXe })"
+         alt="Mã QR của @Model.TenXe" style="width: min(70vw, 360px); height: auto" />
+    <p class="mt-2">Quét mã để nhận diện xe đạp này</p>
+</div>
+</section>
+
+<div class="d-print-none">
+    <button type="button" class="btn btn-primary touch-target" onclick="window.print()">In mã QR</button>
+    <a class="btn btn-outline-primary touch-target" asp-action="BicycleQr" asp-route-id="@Model.IdXe" asp-route-download="true">Tải tệp SVG</a>
+    <a class="btn btn-secondary touch-target" asp-action="Bicycles">Quay lại danh sách xe</a>
+</div>
+</div>
+
+<style>
+    @@media print {
+        header, footer, .d-print-none { display: none !important; }
+        .container { max-width: none !important; }
+    }
+</style>

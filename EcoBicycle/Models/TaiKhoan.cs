@@ -46,5 +46,7 @@ namespace EcoBicycle.Models
         public ICollection<YeuCauTraTamThoi> YeuCauTraTamThoiKhachHang { get; set; } = new List<YeuCauTraTamThoi>();
         public ICollection<SuCo> SuCoNhanVien { get; set; } = new List<SuCo>();
         public ICollection<YeuCauHoTro> YeuCauHoTroNhanVien { get; set; } = new List<YeuCauHoTro>();
+        public ICollection<YeuCauNapTien> YeuCauNapTienKhachHang { get; set; } = new List<YeuCauNapTien>();
+        public ICollection<YeuCauNapTien> YeuCauNapTienXuLy { get; set; } = new List<YeuCauNapTien>();
     }
 }

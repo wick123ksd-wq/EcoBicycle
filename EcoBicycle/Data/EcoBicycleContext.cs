@@ -22,6 +22,7 @@ namespace EcoBicycle.Data
         public DbSet<YeuCauHoTro> YeuCauHoTro { get; set; }
         public DbSet<YeuCauTraTamThoi> YeuCauTraTamThois { get; set; }
         public DbSet<SuCo> SuCo { get; set; }
+        public DbSet<YeuCauNapTien> YeuCauNapTiens { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -43,6 +44,8 @@ namespace EcoBicycle.Data
             modelBuilder.Entity<YeuCauHoTro>().ToTable("YEU_CAU_HO_TRO");
             modelBuilder.Entity<YeuCauTraTamThoi>().ToTable("YEU_CAU_TRA_TAM_THOI");
             modelBuilder.Entity<SuCo>().ToTable("SU_CO");
+            modelBuilder.Entity<YeuCauNapTien>().ToTable("YEU_CAU_NAP_TIEN", table =>
+                table.HasCheckConstraint("CK_YEU_CAU_NAP_TIEN_AMOUNT_POSITIVE", "[so_tien] > 0"));
 
             modelBuilder.Entity<TaiKhoan>().HasKey(t => t.IdTaiKhoan);
             modelBuilder.Entity<ViDienTu>().HasKey(v => v.IdVi);
@@ -62,6 +65,11 @@ namespace EcoBicycle.Data
             modelBuilder.Entity<ViDienTu>().HasIndex(v => v.IdTaiKhoan).IsUnique();
             modelBuilder.Entity<KhoanNo>().HasIndex(k => k.IdPhieuThue).IsUnique();
             modelBuilder.Entity<ThanhToanNo>().HasIndex(t => t.IdGiaoDich).IsUnique();
+            modelBuilder.Entity<YeuCauNapTien>().HasIndex(r => r.MaChuyenKhoan).IsUnique();
+            modelBuilder.Entity<YeuCauNapTien>().HasIndex(r => r.MaGiaoDichXacNhan)
+                .IsUnique().HasFilter("[ma_giao_dich_xac_nhan] IS NOT NULL");
+            modelBuilder.Entity<YeuCauNapTien>().HasIndex(r => r.IdGiaoDichVi)
+                .IsUnique().HasFilter("[id_giao_dich_vi] IS NOT NULL");
             modelBuilder.Entity<ViDienTu>()
                 .Property(v => v.SoDuKhaDung)
                 .HasDefaultValue(0m);
@@ -215,6 +223,27 @@ namespace EcoBicycle.Data
                 .WithMany(t => t.SuCoNhanVien)
                 .HasForeignKey(s => s.IdNhanVienGhiNhan)
                 .IsRequired()
+                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<YeuCauNapTien>()
+                .HasOne(r => r.KhachHang)
+                .WithMany(t => t.YeuCauNapTienKhachHang)
+                .HasForeignKey(r => r.IdTaiKhoan)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<YeuCauNapTien>()
+                .HasOne(r => r.AdminXuLy)
+                .WithMany(t => t.YeuCauNapTienXuLy)
+                .HasForeignKey(r => r.IdAdminXuLy)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<YeuCauNapTien>()
+                .HasOne(r => r.GiaoDichVi)
+                .WithOne()
+                .HasForeignKey<YeuCauNapTien>(r => r.IdGiaoDichVi)
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.NoAction);
 
             modelBuilder.Entity<ViDienTu>().Property(v => v.SoDuKhaDung).HasColumnType("decimal(15,0)");

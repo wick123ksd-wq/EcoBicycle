@@ -2,12 +2,19 @@
 
 @{
     ViewData["Title"] = "Thêm xe đạp";
+    ViewData["ContentLanguage"] = "vi";
 }
 
-<h1 class="mt-4 mb-2">Thêm xe đạp</h1>
-<p class="text-muted">Add a new bicycle to the system</p>
+<div class="admin-page admin-form-page">
+<header class="admin-page-heading">
+    <div>
+        <p class="admin-eyebrow">Eco Bicycle · Đội xe</p>
+        <h1>Thêm xe đạp</h1>
+        <p class="text-muted mb-0">Thêm xe đạp vào hệ thống</p>
+    </div>
+</header>
 
-<div class="card shadow-sm">
+<div class="card admin-form-card">
     <div class="card-body">
 
         <div asp-validation-summary="ModelOnly"
@@ -17,7 +24,7 @@
         @if (!Model.Stations.Any(s => !s.Disabled))
         {
             <div class="alert alert-warning">
-                No active station has available capacity.
+                Không có trạm đang hoạt động còn chỗ trống.
             </div>
         }
 
@@ -29,12 +36,12 @@
 
             <div class="mb-3">
                 <label asp-for="TenXe" class="form-label">
-                    Bike Name
+                    Tên xe
                 </label>
 
                 <input asp-for="TenXe"
                        class="form-control"
-                       placeholder="Enter bicycle name" />
+                       placeholder="Nhập tên xe đạp" />
 
                 <span asp-validation-for="TenXe"
                       class="text-danger">
@@ -43,14 +50,14 @@
 
             <div class="mb-3">
                 <label asp-for="IdTram" class="form-label">
-                    Select Station
+                    Chọn trạm xe
                 </label>
 
                 <select asp-for="IdTram"
                         asp-items="Model.Stations"
                         class="form-select">
 
-                    <option value="">-- Select station --</option>
+                    <option value="">-- Chọn trạm --</option>
 
                 </select>
 
@@ -60,24 +67,25 @@
             </div>
 
             <div class="alert alert-info">
-                Bike ID and QR Code will be generated automatically.
-                Initial bicycle status will be AVAILABLE.
+                Mã xe và mã QR sẽ được tạo tự động.
+                Trạng thái ban đầu của xe là Có thể thuê.
             </div>
 
             <button type="submit"
-                    class="btn btn-primary"
+                    class="btn btn-primary touch-target"
                     disabled="@(!Model.Stations.Any(s => !s.Disabled))">
-                Save Bicycle
+                Lưu xe đạp
             </button>
 
             <a asp-controller="Admin"
                asp-action="Bicycles"
-               class="btn btn-secondary">
-                Cancel
+               class="btn btn-secondary touch-target">
+                Hủy
             </a>
 
         </form>
     </div>
+</div>
 </div>
 
 @section Scripts {

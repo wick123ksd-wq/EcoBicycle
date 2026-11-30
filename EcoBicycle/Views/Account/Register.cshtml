@@ -1,10 +1,11 @@
 @model EcoBicycle.ViewModels.RegisterViewModel
 
 @{
-    ViewData["Title"] = "Register";
+    ViewData["Title"] = "Đăng ký";
+    ViewData["ContentLanguage"] = "vi";
 }
 
-<h2 class="mt-4 mb-3">Register</h2>
+<h1 class="mt-4 mb-3">Đăng ký tài khoản</h1>
 
 <form asp-action="Register" asp-controller="Account" method="post" class="row g-3">
     @Html.AntiForgeryToken()
@@ -35,7 +36,7 @@
     </div>
 
     <div class="col-md-6">
-        <label asp-for="SoDienThoai" class="form-label">Phone number</label>
+        <label asp-for="SoDienThoai" class="form-label">Số điện thoại</label>
         <input asp-for="SoDienThoai" class="form-control" />
         <span asp-validation-for="SoDienThoai" class="text-danger"></span>
     </div>
@@ -53,8 +54,8 @@
     </div>
 
     <div class="col-12">
-        <button type="submit" class="btn btn-primary">Register</button>
-        <a asp-controller="Account" asp-action="Login" class="btn btn-link">Already registered? Log in</a>
+        <button type="submit" class="btn btn-primary touch-target">Đăng ký</button>
+        <a asp-controller="Account" asp-action="Login" class="btn btn-link touch-target">Đã có tài khoản? Đăng nhập</a>
     </div>
 </form>
 

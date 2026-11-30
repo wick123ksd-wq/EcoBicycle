@@ -1,0 +1,63 @@
+@model IReadOnlyList<EcoBicycle.ViewModels.AdminPricingPolicyListItemViewModel>
+@using System.Globalization
+@using EcoBicycle.Presentation
+
+@{
+    ViewData["Title"] = "Chính sách giá thuê";
+    ViewData["ContentLanguage"] = "vi";
+    var vietnamese = CultureInfo.GetCultureInfo("vi-VN");
+}
+
+<div class="admin-page admin-pricing-page">
+<header class="admin-page-heading">
+    <div>
+        <p class="admin-eyebrow">Eco Bicycle · Giá thuê</p>
+        <h1>Chính sách giá thuê</h1>
+        <p class="text-muted mb-0">Danh sách chỉ xem. Thời gian hiệu lực được đánh giá theo UTC.</p>
+    </div>
+</header>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info" role="status">Chưa có chính sách giá thuê nào.</div>
+}
+else
+{
+    <div class="table-responsive admin-management-table-wrap">
+        <table class="table table-hover align-middle admin-data-table admin-mobile-card-table admin-pricing-table">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col">Mã chính sách</th>
+                    <th scope="col">Giá thuê mỗi giờ</th>
+                    <th scope="col">Bắt đầu (UTC)</th>
+                    <th scope="col">Kết thúc (UTC)</th>
+                    <th scope="col">Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var policy in Model)
+            {
+                var status = policy.TrangThai switch
+                {
+                    "UPCOMING" => new StatusDisplay("Chưa có hiệu lực", "text-bg-info"),
+                    "EXPIRED" => new StatusDisplay("Đã hết hiệu lực", "text-bg-secondary"),
+                    _ => new StatusDisplay("Đang có hiệu lực", "text-bg-success")
+                };
+                <tr>
+                    <td data-label="Mã chính sách" class="admin-id-cell">
+                        <details class="admin-long-value">
+                            <summary>Xem mã chính sách</summary>
+                            <code>@policy.IdChinhSach</code>
+                        </details>
+                    </td>
+                    <td data-label="Giá thuê mỗi giờ" class="admin-price-cell">@policy.DonGiaGio.ToString("N0", vietnamese) VND</td>
+                    <td data-label="Bắt đầu (UTC)" class="admin-policy-date">@DisplayFormatting.VietnamDateTime(policy.NgayBatDau) UTC</td>
+                    <td data-label="Kết thúc (UTC)" class="admin-policy-date">@(policy.NgayKetThuc.HasValue ? DisplayFormatting.VietnamDateTime(policy.NgayKetThuc.Value) + " UTC" : "Không có ngày kết thúc")</td>
+                    <td data-label="Trạng thái"><span class="badge @status.BadgeClass" lang="vi">@status.Label</span></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+</div>

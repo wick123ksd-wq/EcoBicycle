@@ -1,0 +1,60 @@
+@{
+    ViewData["Title"] = "Quét mã QR xe đạp";
+    ViewData["ContentLanguage"] = "vi";
+}
+
+<section class="qr-scanner-page rental-ui-page" lang="vi" aria-labelledby="scanner-heading">
+    <header class="rental-page-heading mb-4">
+        <span class="badge rounded-pill text-bg-success mb-2">Thuê xe bằng mã QR</span>
+        <h1 id="scanner-heading" class="mb-2">Quét mã xe đạp</h1>
+        <p class="text-body-secondary mb-0">Dùng camera sau và đặt mã QR trên xe vào khung hình. Quét chỉ hiển thị thông tin; bạn sẽ xem lại và xác nhận riêng trước khi bắt đầu thuê.</p>
+    </header>
+
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <div class="row g-3 g-lg-4 align-items-stretch">
+        <div class="col-lg-8">
+            <section class="qr-scanner-card h-100" aria-label="Camera quét mã QR">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="qr-scanner-live-indicator" aria-hidden="true"></span>
+                    <h2 class="h5 mb-0">Camera quét mã</h2>
+                </div>
+                <div id="scanner-message" class="alert alert-info" role="status" aria-live="polite">
+                    Đang khởi động camera...
+                </div>
+                <div class="qr-camera-frame">
+                    <video id="qr-video" autoplay muted playsinline aria-label="Hình ảnh xem trước từ camera"></video>
+                    <span class="qr-camera-corner qr-camera-corner-one" aria-hidden="true"></span>
+                    <span class="qr-camera-corner qr-camera-corner-two" aria-hidden="true"></span>
+                    <span class="qr-camera-corner qr-camera-corner-three" aria-hidden="true"></span>
+                    <span class="qr-camera-corner qr-camera-corner-four" aria-hidden="true"></span>
+                </div>
+                <div class="qr-scanner-actions">
+                    <button id="retry-scanner" type="button" class="btn btn-primary touch-target" hidden>Thử lại</button>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-4">
+            <aside class="rental-instructions-card h-100" aria-labelledby="scanner-instructions-heading">
+                <h2 id="scanner-instructions-heading" class="h5">Cách quét mã</h2>
+                <ol class="rental-instructions-list mb-3">
+                    <li>Cho phép trình duyệt sử dụng camera khi được hỏi.</li>
+                    <li>Đưa mã QR trên xe vào giữa khung hình.</li>
+                    <li>Xem thông tin xe rồi xác nhận nếu muốn thuê.</li>
+                </ol>
+                <p class="small text-body-secondary mb-0">Nếu đã từ chối quyền, hãy bật quyền camera trong cài đặt trình duyệt rồi chọn Thử lại khi nút này xuất hiện. Quét camera cần HTTPS hoặc localhost.</p>
+            </aside>
+        </div>
+    </div>
+</section>
+
+<form id="qr-preview-form" asp-controller="Rental" asp-action="PreviewQr" method="post" class="d-none">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="QrToken" id="qr-token" />
+</form>
+
+<noscript><p class="alert alert-warning mt-3">Cần bật JavaScript để sử dụng camera quét mã. Hãy bật JavaScript hoặc nhờ nhân viên trạm hỗ trợ.</p></noscript>
+
+@section Scripts {
+    <script src="~/lib/zxing-browser/zxing-browser.min.js" asp-append-version="true"></script>
+    <script src="~/js/rental-qr-scanner.js" asp-append-version="true"></script>
+}

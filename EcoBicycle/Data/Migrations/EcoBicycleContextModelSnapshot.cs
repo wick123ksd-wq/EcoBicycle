@@ -490,6 +490,92 @@ namespace EcoBicycle.Data.Migrations
                     b.ToTable("YEU_CAU_HO_TRO", (string)null);
                 });
 
+            modelBuilder.Entity("EcoBicycle.Models.YeuCauNapTien", b =>
+                {
+                    b.Property<string>("IdYeuCauNapTien")
+                        .HasColumnType("varchar(36)")
+                        .HasColumnName("id_yeu_cau_nap_tien");
+
+                    b.Property<string>("IdAdminXuLy")
+                        .HasColumnType("varchar(36)")
+                        .HasColumnName("id_admin_xu_ly");
+
+                    b.Property<string>("IdGiaoDichVi")
+                        .HasColumnType("varchar(36)")
+                        .HasColumnName("id_giao_dich_vi");
+
+                    b.Property<string>("IdTaiKhoan")
+                        .IsRequired()
+                        .HasColumnType("varchar(36)")
+                        .HasColumnName("id_tai_khoan");
+
+                    b.Property<string>("LyDoTuChoi")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("ly_do_tu_choi");
+
+                    b.Property<string>("MaChuyenKhoan")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("ma_chuyen_khoan");
+
+                    b.Property<string>("MaGiaoDichKhachHang")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("ma_giao_dich_khach_hang");
+
+                    b.Property<string>("MaGiaoDichXacNhan")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("ma_giao_dich_xac_nhan");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime")
+                        .HasColumnName("ngay_tao");
+
+                    b.Property<DateTime?>("NgayXuLy")
+                        .HasColumnType("datetime")
+                        .HasColumnName("ngay_xu_ly");
+
+                    b.Property<decimal>("SoTien")
+                        .HasColumnType("decimal(15,0)")
+                        .HasColumnName("so_tien");
+
+                    b.Property<string>("TenTepBienLai")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("ten_tep_bien_lai");
+
+                    b.Property<string>("TrangThai")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("trang_thai");
+
+                    b.HasKey("IdYeuCauNapTien");
+
+                    b.HasIndex("IdAdminXuLy");
+
+                    b.HasIndex("IdGiaoDichVi")
+                        .IsUnique()
+                        .HasFilter("[id_giao_dich_vi] IS NOT NULL");
+
+                    b.HasIndex("IdTaiKhoan");
+
+                    b.HasIndex("MaChuyenKhoan")
+                        .IsUnique();
+
+                    b.HasIndex("MaGiaoDichXacNhan")
+                        .IsUnique()
+                        .HasFilter("[ma_giao_dich_xac_nhan] IS NOT NULL");
+
+                    b.ToTable("YEU_CAU_NAP_TIEN", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_YEU_CAU_NAP_TIEN_AMOUNT_POSITIVE", "[so_tien] > 0");
+                        });
+                });
+
             modelBuilder.Entity("EcoBicycle.Models.YeuCauTraTamThoi", b =>
                 {
                     b.Property<string>("IdYeuCauTra")
@@ -709,6 +795,31 @@ namespace EcoBicycle.Data.Migrations
                     b.Navigation("PhieuThue");
                 });
 
+            modelBuilder.Entity("EcoBicycle.Models.YeuCauNapTien", b =>
+                {
+                    b.HasOne("EcoBicycle.Models.TaiKhoan", "AdminXuLy")
+                        .WithMany("YeuCauNapTienXuLy")
+                        .HasForeignKey("IdAdminXuLy")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("EcoBicycle.Models.GiaoDichVi", "GiaoDichVi")
+                        .WithOne()
+                        .HasForeignKey("EcoBicycle.Models.YeuCauNapTien", "IdGiaoDichVi")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("EcoBicycle.Models.TaiKhoan", "KhachHang")
+                        .WithMany("YeuCauNapTienKhachHang")
+                        .HasForeignKey("IdTaiKhoan")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("AdminXuLy");
+
+                    b.Navigation("GiaoDichVi");
+
+                    b.Navigation("KhachHang");
+                });
+
             modelBuilder.Entity("EcoBicycle.Models.YeuCauTraTamThoi", b =>
                 {
                     b.HasOne("EcoBicycle.Models.TaiKhoan", "KhachHang")
@@ -776,6 +887,10 @@ namespace EcoBicycle.Data.Migrations
                     b.Navigation("YeuCauHoTroKhachHang");
 
                     b.Navigation("YeuCauHoTroNhanVien");
+
+                    b.Navigation("YeuCauNapTienKhachHang");
+
+                    b.Navigation("YeuCauNapTienXuLy");
 
                     b.Navigation("YeuCauTraTamThoiKhachHang");
                 });

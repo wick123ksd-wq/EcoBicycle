@@ -27,8 +27,11 @@ namespace EcoBicycle.Services
 
         public async Task<PhieuThue> ReturnBikeAsync(string rentalId, string authenticatedCustomerId)
         {
+            // Acquire the same per-customer lock used by top-ups before reading wallet state.
+            using var localLock = await WalletAccountSerialization.AcquireLocalAsync(_context, authenticatedCustomerId);
             // Keep the compare-and-set and all financial updates in one transaction.
             await using var tx = await _context.Database.BeginTransactionAsync();
+            await WalletAccountSerialization.AcquireSqlServerAsync(_context, authenticatedCustomerId);
 
             // Restrict lookup to the authenticated customer's own rental.
             var rental = await _context.PhieuThus
@@ -129,14 +132,27 @@ namespace EcoBicycle.Services
             if (bike == null)
                 throw new InvalidOperationException("Bicycle not found for this rental.");
             var updatedBikes = await _context.XeDaps
-                .Where(x => x.IdXe == rental.IdXe)
+                .Where(x => x.IdXe == rental.IdXe && x.TrangThai == "RENTED")
                 .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.TrangThai, "AVAILABLE"));
-            if (updatedBikes != 1)
-                throw new InvalidOperationException("Bicycle could not be marked available.");
-            bike.TrangThai = "AVAILABLE";
+            if (updatedBikes == 1)
+            {
+                bike.TrangThai = "AVAILABLE";
+            }
+            else
+            {
+                var currentBikeStatus = await _context.XeDaps.AsNoTracking()
+                    .Where(x => x.IdXe == rental.IdXe)
+                    .Select(x => x.TrangThai)
+                    .FirstOrDefaultAsync();
+                if (currentBikeStatus != "BROKEN" && currentBikeStatus != "SUSPENDED")
+                    throw new InvalidOperationException("Bicycle could not be safely transitioned during return.");
+
+                // Preserve a maintenance status rather than overwriting it when returning.
+                bike.TrangThai = currentBikeStatus;
+            }
             var trackedBike = _context.XeDaps.Local.FirstOrDefault(x => x.IdXe == rental.IdXe);
             if (trackedBike != null)
-                trackedBike.TrangThai = "AVAILABLE";
+                trackedBike.TrangThai = bike.TrangThai;
 
             // Apply the wallet change only if no concurrent operation changed the balance.
             var updatedWallets = await _context.ViDienTus

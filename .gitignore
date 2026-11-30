@@ -39,3 +39,19 @@
 secrets.json
 appsettings.Local.json
 appsettings.*.Local.json
+
+# Customer payment evidence (private uploads)
+EcoBicycle/App_Data/TopUpEvidence/
+
+# Local secrets, backups, archives, and private bank QR images
+.env
+.env.*
+!.env.example
+*.bak2
+*.pfx
+*.pem
+*.key
+*.zip
+docs/Project_Report_unzipped/
+/BIDV_Receive_QR.png
+/EcoBicycle/wwwroot/images/payment/bidv-receive-qr.jpg

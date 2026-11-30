@@ -1,21 +1,38 @@
 @model EcoBicycle.ViewModels.RentalResultViewModel
 @{
-    ViewData["Title"] = "Rental Created";
+    ViewData["Title"] = "Đã bắt đầu lượt thuê";
+    ViewData["ContentLanguage"] = "vi";
 }
 
-<h2 class="mt-4 mb-3">Rental Created</h2>
-<div class="alert alert-success" role="status">The bicycle rental started successfully.</div>
-<dl class="row">
-    <dt class="col-sm-3">Rental ID</dt>
-    <dd class="col-sm-9">@Model.RentalId</dd>
-    <dt class="col-sm-3">Bicycle ID</dt>
-    <dd class="col-sm-9">@Model.BikeId</dd>
-    <dt class="col-sm-3">Status</dt>
-    <dd class="col-sm-9">@Model.Status</dd>
-    <dt class="col-sm-3">Start time (UTC)</dt>
-    <dd class="col-sm-9">@Model.StartTimeUtc.ToString("yyyy-MM-dd HH:mm:ss 'UTC'")</dd>
-    <dt class="col-sm-3">Saved hourly price</dt>
-    <dd class="col-sm-9">@Model.HourlyPrice.ToString("N0") VND</dd>
-</dl>
-<a asp-controller="Return" asp-action="Index" class="btn btn-primary">View or Return Active Bicycle</a>
-<a asp-controller="Station" asp-action="Index" class="btn btn-outline-primary">Back to Stations</a>
+<section class="rental-ui-page rental-result-page" lang="vi" aria-labelledby="rental-result-page-heading">
+    <header class="rental-page-heading mb-4">
+        <span class="badge rounded-pill text-bg-success mb-2">Thuê xe thành công</span>
+        <h1 id="rental-result-page-heading" class="mb-2">Đã bắt đầu lượt thuê</h1>
+        <p class="text-body-secondary mb-0">Lưu lại thông tin lượt thuê. Phí thuê được tính khi trả xe; hiện chưa trừ tiền thuê khỏi ví.</p>
+    </header>
+    <div class="alert alert-success rental-state-message" role="status">
+        <strong>Lượt thuê đang hoạt động.</strong> Hãy trả xe qua trang Trả xe khi kết thúc hành trình.
+    </div>
+    <section class="card border-0 rental-result-card mb-4" aria-labelledby="rental-result-details-heading">
+        <div class="card-body p-3 p-md-4">
+            <h2 id="rental-result-details-heading" class="h5 mb-3">Thông tin lượt thuê</h2>
+            @{ var rentalStatus = DisplayFormatting.RentalStatus(Model.Status); }
+            <dl class="row g-2 mb-0">
+                <dt class="col-sm-4">Mã lượt thuê</dt>
+                <dd class="col-sm-8"><code class="text-break">@Model.RentalId</code></dd>
+                <dt class="col-sm-4">Mã xe</dt>
+                <dd class="col-sm-8"><code class="text-break">@Model.BikeId</code></dd>
+                <dt class="col-sm-4">Trạng thái</dt>
+                <dd class="col-sm-8"><span class="badge @rentalStatus.BadgeClass" lang="vi">@rentalStatus.Label</span></dd>
+                <dt class="col-sm-4">Thời gian bắt đầu (giờ Việt Nam)</dt>
+                <dd class="col-sm-8">@DisplayFormatting.VietnamDateTime(Model.StartTimeUtc)</dd>
+                <dt class="col-sm-4">Đơn giá giờ đã lưu</dt>
+                <dd class="col-sm-8 fw-semibold">@Model.HourlyPrice.ToString("N0") VND/giờ</dd>
+            </dl>
+        </div>
+    </section>
+    <div class="rental-result-actions">
+        <a asp-controller="Return" asp-action="Index" class="btn btn-primary btn-lg touch-target">Xem hoặc trả xe</a>
+        <a asp-controller="Station" asp-action="Index" class="btn btn-outline-secondary touch-target">Quay lại danh sách trạm</a>
+    </div>
+</section>

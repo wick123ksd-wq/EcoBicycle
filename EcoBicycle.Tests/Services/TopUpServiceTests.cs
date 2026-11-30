@@ -120,6 +120,34 @@ namespace EcoBicycle.Tests.Services
         }
 
         [Fact]
+        public async Task TopUp_WithDebtTimestampsTied_UsesDebtIdAsStableFifoTieBreaker()
+        {
+            using var ctx = GetContext();
+            var account = CreateAccountWithWallet("tie-account", 0m, ctx);
+            var timestamp = DateTime.UtcNow.AddHours(-1);
+            var firstRental = new PhieuThue
+            {
+                IdPhieuThue = "tie-rental-a", IdTaiKhoan = account.IdTaiKhoan, IdXe = "bike1",
+                IdChinhSach = "policy1", IdTramNhan = "station1", ThoiGianBatDau = timestamp, TrangThai = "COMPLETED"
+            };
+            var secondRental = new PhieuThue
+            {
+                IdPhieuThue = "tie-rental-z", IdTaiKhoan = account.IdTaiKhoan, IdXe = "bike1",
+                IdChinhSach = "policy1", IdTramNhan = "station1", ThoiGianBatDau = timestamp, TrangThai = "COMPLETED"
+            };
+            ctx.PhieuThues.AddRange(firstRental, secondRental);
+            ctx.KhoanNos.AddRange(
+                new KhoanNo { IdKhoanNo = "tie-debt-z", IdTaiKhoan = account.IdTaiKhoan, IdPhieuThue = secondRental.IdPhieuThue, SoTienBanDau = 20000m, SoTienConLai = 20000m, TrangThai = "UNPAID", NgayTao = timestamp },
+                new KhoanNo { IdKhoanNo = "tie-debt-a", IdTaiKhoan = account.IdTaiKhoan, IdPhieuThue = firstRental.IdPhieuThue, SoTienBanDau = 20000m, SoTienConLai = 20000m, TrangThai = "UNPAID", NgayTao = timestamp });
+            await ctx.SaveChangesAsync();
+
+            await new TopUpService(ctx).TopUpAsync(account.IdTaiKhoan, 25000m);
+
+            Assert.Equal(0m, (await ctx.KhoanNos.SingleAsync(d => d.IdKhoanNo == "tie-debt-a")).SoTienConLai);
+            Assert.Equal(15000m, (await ctx.KhoanNos.SingleAsync(d => d.IdKhoanNo == "tie-debt-z")).SoTienConLai);
+        }
+
+        [Fact]
         public async Task SimulatedCredit_UpdatesWalletAndUsesTestTransactionMarker()
         {
             using var ctx = GetContext();

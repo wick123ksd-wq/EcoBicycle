@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using EcoBicycle.Data;
@@ -11,6 +10,17 @@ namespace EcoBicycle.Services
     public interface IRentalService
     {
         Task<PhieuThue> RentBikeAsync(string taiKhoanId, string xeDapId);
+        Task<PhieuThue> RentBikeByQrAsync(string taiKhoanId, string qrToken);
+        Task<RentalBikeQrInfo?> GetBikeByQrAsync(string qrToken);
+    }
+
+    public sealed class RentalBikeQrInfo
+    {
+        public string BikeName { get; init; } = string.Empty;
+        public string StationName { get; init; } = string.Empty;
+        public string BikeStatus { get; init; } = string.Empty;
+        public string StationStatus { get; init; } = string.Empty;
+        public decimal? CurrentHourlyPrice { get; init; }
     }
 
     public class RentalService : IRentalService
@@ -23,9 +33,71 @@ namespace EcoBicycle.Services
             _context = context;
         }
 
-        public async Task<PhieuThue> RentBikeAsync(string taiKhoanId, string xeDapId)
+        public async Task<RentalBikeQrInfo?> GetBikeByQrAsync(string qrToken)
         {
-            // Validate account
+            if (string.IsNullOrWhiteSpace(qrToken))
+                return null;
+
+            var bike = await _context.XeDaps.AsNoTracking()
+                .Where(x => x.MaQr == qrToken)
+                .Select(x => new RentalBikeQrInfo
+                {
+                    BikeName = x.TenXe,
+                    StationName = x.TramXe.TenTram,
+                    BikeStatus = x.TrangThai,
+                    StationStatus = x.TramXe.TrangThai
+                })
+                .FirstOrDefaultAsync();
+            if (bike == null)
+                return null;
+
+            // Display-only preview. RentBikeCoreAsync remains authoritative and
+            // revalidates the effective policy when the customer submits the POST.
+            var previewTime = DateTime.UtcNow;
+            var policies = await _context.ChinhSachGiaThues.AsNoTracking()
+                .Where(p => p.NgayBatDau <= previewTime &&
+                            (p.NgayKetThuc == null || p.NgayKetThuc >= previewTime))
+                .Take(2)
+                .Select(p => p.DonGiaGio)
+                .ToListAsync();
+
+            return new RentalBikeQrInfo
+            {
+                BikeName = bike.BikeName,
+                StationName = bike.StationName,
+                BikeStatus = bike.BikeStatus,
+                StationStatus = bike.StationStatus,
+                CurrentHourlyPrice = policies.Count == 1 ? policies[0] : null
+            };
+        }
+
+        public Task<PhieuThue> RentBikeAsync(string taiKhoanId, string xeDapId) =>
+            RentBikeCoreAsync(taiKhoanId, xeDapId, null);
+
+        public async Task<PhieuThue> RentBikeByQrAsync(string taiKhoanId, string qrToken)
+        {
+            if (string.IsNullOrWhiteSpace(qrToken))
+                throw new ArgumentException("QR token is required.", nameof(qrToken));
+
+            var bikeId = await _context.XeDaps.AsNoTracking()
+                .Where(x => x.MaQr == qrToken)
+                .Select(x => x.IdXe)
+                .FirstOrDefaultAsync();
+
+            if (bikeId == null)
+                throw new ArgumentException("Bicycle QR token was not found.", nameof(qrToken));
+
+            return await RentBikeCoreAsync(taiKhoanId, bikeId, qrToken);
+        }
+
+        private async Task<PhieuThue> RentBikeCoreAsync(string taiKhoanId, string xeDapId, string? qrToken)
+        {
+            // Serialize rental eligibility with returns and top-ups for this customer.
+            // Keep the same ordering: local lock, transaction, then SQL Server app lock.
+            using var localLock = await WalletAccountSerialization.AcquireLocalAsync(_context, taiKhoanId);
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await WalletAccountSerialization.AcquireSqlServerAsync(_context, taiKhoanId);
+
             var taiKhoan = await _context.TaiKhoans
                 .Include(t => t.ViDienTu)
                 .FirstOrDefaultAsync(t => t.IdTaiKhoan == taiKhoanId)
@@ -34,69 +106,83 @@ namespace EcoBicycle.Services
             if (!taiKhoan.TrangThai.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Account is not active.");
 
-            // No outstanding debt
-            // No outstanding debt: consider any debt with remaining amount > 0
             var hasDebt = await _context.KhoanNos
                 .AnyAsync(k => k.PhieuThue.IdTaiKhoan == taiKhoanId && k.SoTienConLai > 0);
             if (hasDebt)
                 throw new InvalidOperationException("Account has outstanding debt.");
 
-            // Sufficient wallet balance
             var vi = taiKhoan.ViDienTu ?? throw new InvalidOperationException("Wallet not found.");
             if (vi.SoDuKhaDung < MinimumBalance)
                 throw new InvalidOperationException($"Wallet balance must be at least {MinimumBalance} VND.");
 
-            // Bicycle availability
-            var xe = await _context.XeDaps.FirstOrDefaultAsync(x => x.IdXe == xeDapId)
+            var xe = await _context.XeDaps.AsNoTracking()
+                .Include(x => x.TramXe)
+                .FirstOrDefaultAsync(x => x.IdXe == xeDapId && (qrToken == null || x.MaQr == qrToken))
                 ?? throw new ArgumentException("Bicycle not found.");
+
             if (!xe.TrangThai.Equals("AVAILABLE", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Bicycle is not available for rent.");
+            if (!xe.TramXe.TrangThai.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Bicycle station is not active.");
 
-            // Prevent multiple active rentals for same customer (if any active rental exists)
             var activeRental = await _context.PhieuThus
                 .AnyAsync(p => p.IdTaiKhoan == taiKhoanId && p.TrangThai == "ACTIVE");
             if (activeRental)
                 throw new InvalidOperationException("Customer already has an active rental.");
 
-                // Select the pricing policy effective when this rental starts.
-                var rentalStartTime = DateTime.UtcNow;
-                var validPolicies = await _context.ChinhSachGiaThues
-                    .Where(p => p.NgayBatDau <= rentalStartTime &&
-                                (p.NgayKetThuc == null || p.NgayKetThuc >= rentalStartTime))
-                    .Take(2)
-                    .ToListAsync();
+            var rentalStartTime = DateTime.UtcNow;
+            var validPolicies = await _context.ChinhSachGiaThues
+                .Where(p => p.NgayBatDau <= rentalStartTime &&
+                            (p.NgayKetThuc == null || p.NgayKetThuc >= rentalStartTime))
+                .Take(2)
+                .ToListAsync();
 
-                if (validPolicies.Count == 0)
-                    throw new InvalidOperationException("No pricing policy is effective at the rental start time.");
-                if (validPolicies.Count > 1)
-                    throw new InvalidOperationException("Multiple pricing policies are effective at the rental start time.");
+            if (validPolicies.Count == 0)
+                throw new InvalidOperationException("No pricing policy is effective at the rental start time.");
+            if (validPolicies.Count > 1)
+                throw new InvalidOperationException("Multiple pricing policies are effective at the rental start time.");
 
-                var policy = validPolicies[0];
+            var rental = new PhieuThue
+            {
+                IdPhieuThue = Guid.NewGuid().ToString(),
+                IdTaiKhoan = taiKhoanId,
+                IdXe = xeDapId,
+                IdChinhSach = validPolicies[0].IdChinhSach,
+                DonGiaApDung = validPolicies[0].DonGiaGio,
+                IdTramNhan = xe.IdTram,
+                ThoiGianBatDau = rentalStartTime,
+                TrangThai = "ACTIVE"
+            };
 
-                // Create rental record
-                var phieuThue = new PhieuThue
-                {
-                    IdPhieuThue = Guid.NewGuid().ToString(),
-                    IdTaiKhoan = taiKhoanId,
-                    IdXe = xeDapId,
-                    IdChinhSach = policy.IdChinhSach,
-                    DonGiaApDung = policy.DonGiaGio,
-                    IdTramNhan = xe.IdTram, // current station stored in XeDap
-                    ThoiGianBatDau = rentalStartTime,
-                    TrangThai = "ACTIVE",
-                };
+            // The conditional UPDATE is the atomic bicycle claim. Only one request can
+            // transition an AVAILABLE bicycle while its station remains active. The
+            // customer lock and transaction also cover the eligibility checks above.
+            var claim = _context.XeDaps.Where(x =>
+                x.IdXe == xeDapId &&
+                x.TrangThai == "AVAILABLE" &&
+                x.TramXe.TrangThai == "ACTIVE");
+            if (qrToken != null)
+                claim = claim.Where(x => x.MaQr == qrToken);
 
-                // Update bicycle status
-                xe.TrangThai = "RENTED";
+            var claimedCount = await claim.ExecuteUpdateAsync(update =>
+                update.SetProperty(x => x.TrangThai, "RENTED"));
+            if (claimedCount != 1)
+                throw new InvalidOperationException("Bicycle is no longer available for rent.");
 
-                // Save changes within a transaction
-                await using var tx = await _context.Database.BeginTransactionAsync();
-                await _context.PhieuThus.AddAsync(phieuThue);
-                _context.XeDaps.Update(xe);
-                await _context.SaveChangesAsync();
-                await tx.CommitAsync();
+            var trackedBike = _context.XeDaps.Local.FirstOrDefault(x => x.IdXe == xeDapId);
+            if (trackedBike != null)
+            {
+                var status = _context.Entry(trackedBike).Property(x => x.TrangThai);
+                status.CurrentValue = "RENTED";
+                status.OriginalValue = "RENTED";
+                status.IsModified = false;
+            }
 
-                return phieuThue;
+            await _context.PhieuThus.AddAsync(rental);
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return rental;
         }
     }
 }

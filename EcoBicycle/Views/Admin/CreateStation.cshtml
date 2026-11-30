@@ -1,0 +1,48 @@
+@model EcoBicycle.ViewModels.AdminStationViewModel
+
+@{
+    ViewData["Title"] = "Tạo trạm xe";
+    ViewData["ContentLanguage"] = "vi";
+}
+
+<div class="admin-page admin-form-page">
+<header class="admin-page-heading">
+    <div>
+        <p class="admin-eyebrow">Eco Bicycle · Mạng lưới trạm</p>
+        <h1>Tạo trạm xe</h1>
+        <p class="text-muted mb-0">Nhập thông tin cơ bản cho trạm mới</p>
+    </div>
+</header>
+
+<div class="card admin-form-card">
+    <div class="card-body">
+        <form asp-controller="Admin" asp-action="CreateStation" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="TenTram" class="form-label">Tên trạm</label>
+                <input asp-for="TenTram" class="form-control" />
+                <span asp-validation-for="TenTram" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="DiaChi" class="form-label">Địa chỉ</label>
+                <input asp-for="DiaChi" class="form-control" />
+                <span asp-validation-for="DiaChi" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="SucChua" class="form-label">Sức chứa</label>
+                <input asp-for="SucChua" class="form-control" type="number" min="0" />
+                <span asp-validation-for="SucChua" class="text-danger"></span>
+            </div>
+            <p class="text-muted">Trạm mới sẽ được tạo ở trạng thái đang hoạt động.</p>
+            <button type="submit" class="btn btn-primary touch-target">Lưu trạm</button>
+            <a asp-controller="Admin" asp-action="Stations" class="btn btn-secondary touch-target">Hủy</a>
+        </form>
+    </div>
+</div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
